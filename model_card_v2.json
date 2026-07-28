@@ -1,0 +1,60 @@
+{
+  "schema_version": 2,
+  "model_id": "unlimited-ocr",
+  "model_version": "1.3.0",
+  "upstream": {
+    "name": "baidu/Unlimited-OCR",
+    "repo": "https://github.com/baidu/Unlimited-OCR",
+    "revision": "84757cb0 (pinned checkpoint; whether it matches Baidu's 93.92 run is unconfirmed)",
+    "paper": "arxiv:2606.23050"
+  },
+  "license": {
+    "category": "open-source-ai",
+    "spdx": "MIT (packaging/tooling code only)",
+    "name": "MIT code; Baidu Unlimited-OCR model weights are NOT MIT (see NOTICE)",
+    "commercial_use": "MIT code permits; weight license separate — see Baidu upstream",
+    "geographic_restrictions": "",
+    "acceptable_use_restrictions": "see Baidu Unlimited-OCR upstream weight license"
+  },
+  "weights_license_note": "Baidu Unlimited-OCR weight license was NOT verified. Repo code is MIT, but the weights are NOT assumed MIT/open-source-ai (ADR-0010, §18). rocmdoc.yaml records weights category unknown.",
+  "v1_overall_null_explanation": "The legacy v1 model_card.json carries overall=null because the platform-standard score/publish step was never executed for this repo (§17.5.8). The 92.451 figure advertised in the README is a self-reported PyTorch fast-path measurement, not a platform-published result. This v2 card records it as a submitted result_record (documented; no committed platform metric_result/provenance artifact in results/).",
+  "primary_result_id": "unlimited-ocr__linux-rocm__pytorch-fast__bf16__v1-6__9a8dee1433b4",
+  "results": [
+    {
+      "result_id": "unlimited-ocr__linux-rocm__pytorch-fast__bf16__v1-6__9a8dee1433b4",
+      "status": "valid",
+      "assurance": "submitted",
+      "primary": true,
+      "benchmark": {"name": "OmniDocBench", "version": "v1.6", "metric_set": "official-leaderboard methodology (page CDM/TEDS aggregates)"},
+      "implementation": {"backend": "pytorch-fast", "precision": "bf16", "serving_stack": "PyTorch embedded fast path (bucketed batching), torch 2.10+rocm7.0, weights 84757cb0", "engine_version": "pytorch eager"},
+      "coverage": {"platform": "linux-rocm", "page_count": 1651, "full_set": true, "gpu_count": 4, "note": "4-GPU run (~0.21 pp/s aggregate); NOT a single-GPU result (§17.5)"},
+      "metrics": {
+        "overall": 92.451,
+        "text_edit_dist": 0.087,
+        "formula_cdm_percent": 95.831,
+        "table_tides_percent": 90.221,
+        "table_tides_structure_only_percent": 93.38,
+        "reading_order_edit_dist": 0.1435,
+        "overall_note": "Self-reported PyTorch fast-path (README); scorer raw overall_notebook 92.4506. Supersedes prior baseline 91.97 (torch 2.5.1+rocm6.2; same combination, older measurement — documented in docs/benchmark-context.md, NOT a separate result_id)."
+      },
+      "hardware": {"gpu": "AMD gfx1100 (Radeon PRO W7900) x4", "vram_mb_per_gpu": 49152, "rocm_driver": "7.0"},
+      "software": {"rocm": "7.0", "packages": {"torch": "2.10+rocm7.0"}},
+      "artifacts": {"claimed_manifest": "README references a committed manifest; locate/verify to upgrade assurance"},
+      "provenance": {
+        "note": "submitted only: no committed platform metric_result/run_summary/provenance in results/omnidocbench/v16/linux-rocm/. The 16GB-VRAM / zero-accuracy-loss / production-stable claims in the README need trackable artifact evidence before promotion (§17.5). NOT score-reproduced."
+      }
+    },
+    {
+      "result_id": "unlimited-ocr__linux-rocm__vllm__bf16__v1-6__6bf73567be17",
+      "status": "valid",
+      "assurance": "submitted",
+      "benchmark": {"name": "OmniDocBench", "version": "v1.6"},
+      "implementation": {"backend": "vllm", "precision": "bf16", "serving_stack": "vLLM/ROCm serving (TRITON/ROCM_ATTN MoE kernels)"},
+      "coverage": {"platform": "linux-rocm", "page_count": 150, "full_set": false, "note": "150-page representative sample; NOT the full set"},
+      "metrics": {"overall": 22.3, "overall_note": "FAILING — regresses to first-token EOS on ~10% of pages (forward-pass numerics, bf16+optimized kernels vs PyTorch eager). NOT R-SWA, NOT a config/decoding bug (ruled out by ablation). No passing vLLM score yet."},
+      "hardware": {"gpu": "AMD gfx1100"},
+      "provenance": {"note": "Different result from the PyTorch fast path (same model, different backend). Documented failing measurement; not a candidate result_record for promotion."}
+    }
+  ],
+  "platforms": ["linux-rocm"]
+}

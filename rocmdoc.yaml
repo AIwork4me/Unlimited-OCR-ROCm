@@ -1,0 +1,61 @@
+# rocmdoc.yaml — Unlimited-OCR-ROCm CAPABILITY manifest (ADR-0009).
+schema_version: 1
+project:
+  name: Unlimited-OCR-ROCm
+  repo: AIwork4me/Unlimited-OCR-ROCm
+  homepage: https://github.com/AIwork4me/Unlimited-OCR-ROCm
+  description: AMD ROCm port of Baidu Unlimited-OCR for OmniDocBench v1.6.
+upstream:
+  name: baidu/Unlimited-OCR
+  repo: https://github.com/baidu/Unlimited-OCR
+  revision: "84757cb0 (pinned checkpoint)"
+  url: https://github.com/baidu/Unlimited-OCR
+model:
+  id: unlimited-ocr
+  version: "1.3.0"
+  task: document-parsing (long-horizon OCR)
+  arch: VLM (DeepseekOCR MoE)
+licenses:
+  code:
+    category: open-source-ai
+    spdx: MIT
+    name: MIT (packaging/tooling code only)
+    commercial_use: permitted
+  weights:
+    category: unknown
+    name: Baidu Unlimited-OCR model weights license (not verified)
+    commercial_use: unknown — pending verification; never assumed open-source-ai (ADR-0010)
+    geographic_restrictions: unknown
+    acceptable_use_restrictions: see Baidu upstream weight license
+interfaces:
+  - standard-cli
+  - adapter-script
+  - api-server
+implementations:
+  - platform: linux-rocm
+    backend: pytorch-fast
+    precision: bf16
+    interface: standard-cli
+    status: supported
+    topology: embedded-python
+    note: "PRIMARY (measured). PyTorch fast path (bucketed batching), 4-GPU. Overall 92.451 (submitted)."
+  - platform: linux-rocm
+    backend: vllm
+    precision: bf16
+    interface: api-server
+    status: experimental
+    topology: managed-local-server
+    note: "FAILING — vLLM/ROCm serving regresses to first-token EOS (~10% pages); Overall 22.3 on a 150-page sample. No passing score. Forward-pass numerics; not R-SWA/config."
+  - platform: linux-rocm
+    backend: sglang
+    precision: bf16
+    interface: api-server
+    status: experimental
+    topology: managed-local-server
+    note: "Managed local SGLang server path (configured via patches/vllm processors). No formal result."
+  - platform: windows-hip
+    backend: pytorch-fast
+    precision: bf16
+    interface: adapter-script
+    status: planned
+    note: "Community-wanted; no evidence. Not evaluated."

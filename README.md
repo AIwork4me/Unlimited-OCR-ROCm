@@ -306,3 +306,12 @@ Special thanks to AMD for compute support. Try it on [AMD Radeon Cloud](https://
 ---
 
 MIT License. [LICENSE](LICENSE) · [Contributing](CONTRIBUTING.md)
+
+<!-- BEGIN ROCMDOC GENERATED RESULTS -->
+| Backend | Platform | Pages | Overall | Assurance | Status | Result ID |
+|---|---|---|---|---|---|---|
+| pytorch-fast | linux-rocm | 1651 | 92.45 | submitted | valid | `unlimited-ocr__linux-rocm__pytorch-fast__bf16__v1-6__9a8dee1433b4` *(primary)* |
+| vllm | linux-rocm | 150 | 22.3 | submitted | valid | `unlimited-ocr__linux-rocm__vllm__bf16__v1-6__6bf73567be17` |
+
+> Generated from `model_card_v2.json` (single source of truth). Overall is the raw-evidence-derived value; external/experimental references live in `docs/benchmark-context.md`.
+<!-- END ROCMDOC GENERATED RESULTS -->

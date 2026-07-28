@@ -26,11 +26,12 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
     "Topic :: Scientific/Engineering :: Image Recognition",
 ]
+# Core deps are lightweight (§17.2): importing the package + the standard CLI
+# (version/capabilities/doctor/parse) work WITHOUT torch on a plain CPU. The
+# heavy GPU stack (torch/torchvision/torchaudio/transformers) is the [backend]
+# extra — install from a VERIFIED ROCm wheel source, never plain PyPI torch
+# (a CPU/CUDA wheel would fail doctor's torch.version.hip check).
 dependencies = [
-    "torch>=2.5.0",
-    "torchvision>=0.20.0",
-    "torchaudio>=2.5.0",
-    "transformers>=4.57.1",
     "Pillow>=12.0.0",
     "einops>=0.8.0",
     "addict>=2.4.0",
@@ -58,6 +59,14 @@ platform = ["omnidocbench-rocm>=0.2.0"]
 sglang = [
     "sglang[all]>=0.4.0",
     "kernels>=0.11.0",
+]
+# ROCm GPU stack — installed from a verified ROCm wheel source (see README), NOT
+# plain PyPI (a CPU/CUDA torch fails the torch.version.hip doctor check).
+backend = [
+    "torch>=2.5.0",
+    "torchvision>=0.20.0",
+    "torchaudio>=2.5.0",
+    "transformers>=4.57.1",
 ]
 
 [project.scripts]

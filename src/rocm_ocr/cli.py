@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import sys
 from typing import TYPE_CHECKING
 
 from rocm_ocr import __version__
@@ -241,10 +242,21 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return args
 
 
-def main(argv: list[str] | None = None) -> None:
-    """Entry point for ``unlimited-ocr`` CLI."""
+def main(argv: list[str] | None = None) -> int:
+    """Entry point for ``unlimited-ocr`` CLI.
+
+    Standard subcommands (version/capabilities/doctor/parse, ADR-0011) are
+    dispatched first; otherwise the legacy flat CLI (--pdf/--image-dir) runs
+    unchanged. Returns an int exit code (legacy path returns 0 on success).
+    """
+    values = list(sys.argv[1:] if argv is None else argv)
+    if values and values[0] in ("version", "capabilities", "doctor", "parse"):
+        from rocm_ocr.standard_cli import dispatch_standard
+
+        return dispatch_standard(values)
     args = parse_args(argv)
     run(args)
+    return 0
 
 
 if __name__ == "__main__":

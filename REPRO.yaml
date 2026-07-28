@@ -1,0 +1,29 @@
+# REPRO.yaml — reproduction recipe (ADR-0003). The platform-standard score/publish
+# step was NOT executed for this repo, so several fields are not_recorded. Do not
+# invent values; fill from a real platform run.
+schema_version: 1
+model_id: unlimited-ocr
+platform: linux-rocm
+backend: pytorch-fast
+overall: 92.451   # self-reported PyTorch fast-path (README); submitted, NOT platform-published
+tolerance: 0.5
+command: "python -m rocm_ocr.cli --image-dir <OmniDocBench_data>/images --output-dir predictions_pytorch_fast --gpu 0,1,2,3"
+weights:
+  model: "baidu/Unlimited-OCR"
+  revision: "84757cb0"   # pinned checkpoint; whether it matches Baidu's 93.92 run is unconfirmed
+  sha256: "not_recorded"
+environment:
+  type: "not_recorded"
+  rocm: "7.0"
+  torch: "2.10+rocm7.0"
+hardware:
+  gpu: "AMD gfx1100 (Radeon PRO W7900) x4"
+  vram_mb: 49152
+  gpu_count: 4   # the 92.451 run was 4-GPU; NOT single-GPU
+dataset:
+  name: "OmniDocBench"
+  version: "v1.6"
+  revision: "2b161d0"
+  gt_sha256: "not_recorded"
+git_commit: "not_recorded (fill from `git rev-parse HEAD` after the next platform score run)"
+note: "submitted only: no committed platform metric_result/provenance artifact yet. The 92.451 is a self-reported README figure; evidence-complete requires a real platform score/publish with verified hashes."
