@@ -5,6 +5,7 @@
 standard CLI. Adds NO behavior. PYTHONPATH=src (or wheel)."""
 
 import sys
+
 from rocm_ocr.cli import main
 
 if __name__ == "__main__":

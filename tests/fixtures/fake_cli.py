@@ -5,7 +5,9 @@
 machinery, no GPU) — as the central repo does in its own CI."""
 
 from __future__ import annotations
-import json, sys
+
+import json
+import sys
 from pathlib import Path
 
 _EXT = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff")
