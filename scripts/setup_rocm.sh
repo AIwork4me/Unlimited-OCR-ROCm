@@ -20,7 +20,7 @@ set -euo pipefail
 
 ROCM_VERSION="${ROCM_VERSION:-6.2}"
 PYTHON_VERSION="${PYTHON_VERSION:-3.12}"
-VENV_DIR="${VENV_DIR:-${UNLIMITED_OCR_SGLANG_VENV:-/root/venvs/unlimited-ocr-sglang}}"
+VENV_DIR="${VENV_DIR:-.venv}"
 RUN_BENCHMARK=""
 
 while [[ $# -gt 0 ]]; do

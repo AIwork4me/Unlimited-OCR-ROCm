@@ -191,7 +191,6 @@ Run: `git check-ignore eval/results/pytorch-v1.6__4f8c5eb7ea__2026-07-03.yaml` �
 
 ```python
 """Tests for the CI manifest validator."""
-
 from __future__ import annotations
 
 import json
@@ -269,7 +268,6 @@ runs in the CPU-only CI job.
 Usage:
     python scripts/validate_manifests.py [RESULTS_DIR] [SCHEMA_PATH]
 """
-
 from __future__ import annotations
 
 import sys
@@ -418,21 +416,17 @@ Expected: PR URL returned; CI runs `lint-and-test` + `manifest-schema` both gree
 
 ```python
 """Tests for the regression gate (the 测 in 一版一测一存一推送)."""
-
 from __future__ import annotations
 
 from rocm_ocr.gate import evaluate
 
 
-def _m(overall=91.95, text=0.094, cdm=0.957, teds=0.896, teds_s=0.928, reading=0.145, looping=3, tok=56.0) -> dict:
+def _m(overall=91.95, text=0.094, cdm=0.957, teds=0.896, teds_s=0.928, reading=0.145,
+       looping=3, tok=56.0) -> dict:
     return {
         "metrics": {
-            "overall": overall,
-            "text_edit_dist": text,
-            "formula_cdm": cdm,
-            "table_teds": teds,
-            "table_teds_s": teds_s,
-            "reading_order_edit": reading,
+            "overall": overall, "text_edit_dist": text, "formula_cdm": cdm,
+            "table_teds": teds, "table_teds_s": teds_s, "reading_order_edit": reading,
             "looping_pages_detected": looping,
         },
         "timing": {"tok_per_sec": tok},
@@ -538,7 +532,6 @@ Speed is advisory — it never affects the verdict.
 Pure logic — no I/O, no torch. The previous-manifest selection (same backend +
 dataset) is the orchestrator's job; this module just compares two manifests.
 """
-
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -704,7 +697,6 @@ gh pr create --base main --title "feat(eval): strict regression gate (gate.py)" 
 
 ```python
 """Tests for the eval-release orchestrator (externals mocked — no GPU/network/git)."""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -726,15 +718,9 @@ def fake_results(tmp_path: Path, monkeypatch) -> Path:
         "backend": "pytorch",
         "dataset": {"version": "v1.6"},
         "timestamp": "2026-07-03T12:00:00+00:00",
-        "metrics": {
-            "overall": 91.95,
-            "text_edit_dist": 0.094,
-            "formula_cdm": 0.957,
-            "table_teds": 0.896,
-            "table_teds_s": 0.928,
-            "reading_order_edit": 0.145,
-            "looping_pages_detected": 3,
-        },
+        "metrics": {"overall": 91.95, "text_edit_dist": 0.094, "formula_cdm": 0.957,
+                    "table_teds": 0.896, "table_teds_s": 0.928, "reading_order_edit": 0.145,
+                    "looping_pages_detected": 3},
         "timing": {"tok_per_sec": 56.0},
         "predictions_ref": "release-asset://eval/pytorch-v1.6-prev-20260703",
     }
@@ -746,7 +732,6 @@ def fake_results(tmp_path: Path, monkeypatch) -> Path:
 
 def _stub_eval_that_writes_predictions(metrics: dict, *, looping: int = 2, pages: int = 4):
     """Return an eval_fn that writes `pages` fake .md predictions (1 looping)."""
-
     def _eval(*, omnidocbench_dir, pred_dir, launcher, limit=0, extra_args=None):
         p = Path(pred_dir)
         p.mkdir(parents=True, exist_ok=True)
@@ -755,21 +740,13 @@ def _stub_eval_that_writes_predictions(metrics: dict, *, looping: int = 2, pages
             (p / f"page{i}.md").write_text(text)
         # stash metrics for the score_fn to return
         _eval._metrics = metrics
-
     return _eval
 
 
 def _stub_score():
     def _score(*, omnidocbench_repo, gt_json, pred_dir, result_dir, save_name):
-        return {
-            "overall": 91.95,
-            "text_edit_dist": 0.094,
-            "formula_cdm": 0.957,
-            "table_teds": 0.896,
-            "table_teds_s": 0.928,
-            "reading_order_edit": 0.145,
-        }
-
+        return {"overall": 91.95, "text_edit_dist": 0.094, "formula_cdm": 0.957,
+                "table_teds": 0.896, "table_teds_s": 0.928, "reading_order_edit": 0.145}
     return _score
 
 
@@ -794,16 +771,10 @@ def test_release_smoke_writes_manifest_and_skips_publish(fake_results: Path, mon
     published = []
     monkeypatch.setattr(rel, "publish_release", lambda **kw: published.append(kw) or "https://x")
     res = rel.release(
-        backend="pytorch",
-        dataset_version="v1.6",
-        omnidocbench_dir="/data",
-        gt_json="/gt.json",
-        omnidocbench_repo="/odb",
-        result_dir="/res",
-        launcher="/bin/true",
-        model_id="baidu/Unlimited-OCR",
-        weights_revision="abc",
-        smoke=True,
+        backend="pytorch", dataset_version="v1.6",
+        omnidocbench_dir="/data", gt_json="/gt.json", omnidocbench_repo="/odb",
+        result_dir="/res", launcher="/bin/true", model_id="baidu/Unlimited-OCR",
+        weights_revision="abc", smoke=True,
     )
     assert res.verdict == "PASS"
     assert published == []  # smoke must NOT publish
@@ -814,32 +785,17 @@ def test_release_smoke_writes_manifest_and_skips_publish(fake_results: Path, mon
 
 def test_release_blocks_on_regression_and_does_not_publish(fake_results: Path, monkeypatch) -> None:
     monkeypatch.setattr(rel, "run_eval", _stub_eval_that_writes_predictions({"overall": 80.0}))  # big regression
-    monkeypatch.setattr(
-        rel,
-        "score_predictions",
-        lambda **kw: {
-            "overall": 80.0,
-            "text_edit_dist": 0.094,
-            "formula_cdm": 0.957,
-            "table_teds": 0.896,
-            "table_teds_s": 0.928,
-            "reading_order_edit": 0.145,
-        },
-    )
+    monkeypatch.setattr(rel, "score_predictions", lambda **kw: {"overall": 80.0, "text_edit_dist": 0.094,
+                                                                "formula_cdm": 0.957, "table_teds": 0.896,
+                                                                "table_teds_s": 0.928, "reading_order_edit": 0.145})
     published = []
     monkeypatch.setattr(rel, "publish_release", lambda **kw: published.append(kw) or "https://x")
     with pytest.raises(SystemExit) as exc:
         rel.release(
-            backend="pytorch",
-            dataset_version="v1.6",
-            omnidocbench_dir="/data",
-            gt_json="/gt.json",
-            omnidocbench_repo="/odb",
-            result_dir="/res",
-            launcher="/bin/true",
-            model_id="baidu/Unlimited-OCR",
-            weights_revision="abc",
-            smoke=False,
+            backend="pytorch", dataset_version="v1.6",
+            omnidocbench_dir="/data", gt_json="/gt.json", omnidocbench_repo="/odb",
+            result_dir="/res", launcher="/bin/true", model_id="baidu/Unlimited-OCR",
+            weights_revision="abc", smoke=False,
         )
     assert exc.value.code == 2
     assert published == []  # blocked → must not publish
@@ -847,32 +803,16 @@ def test_release_blocks_on_regression_and_does_not_publish(fake_results: Path, m
 
 def test_release_override_publishes_and_records_reason(fake_results: Path, monkeypatch) -> None:
     monkeypatch.setattr(rel, "run_eval", _stub_eval_that_writes_predictions({"overall": 80.0}))
-    monkeypatch.setattr(
-        rel,
-        "score_predictions",
-        lambda **kw: {
-            "overall": 80.0,
-            "text_edit_dist": 0.094,
-            "formula_cdm": 0.957,
-            "table_teds": 0.896,
-            "table_teds_s": 0.928,
-            "reading_order_edit": 0.145,
-        },
-    )
+    monkeypatch.setattr(rel, "score_predictions", lambda **kw: {"overall": 80.0, "text_edit_dist": 0.094,
+                                                                "formula_cdm": 0.957, "table_teds": 0.896,
+                                                                "table_teds_s": 0.928, "reading_order_edit": 0.145})
     published = []
     monkeypatch.setattr(rel, "publish_release", lambda **kw: published.append(kw) or "https://release")
     res = rel.release(
-        backend="pytorch",
-        dataset_version="v1.6",
-        omnidocbench_dir="/data",
-        gt_json="/gt.json",
-        omnidocbench_repo="/odb",
-        result_dir="/res",
-        launcher="/bin/true",
-        model_id="baidu/Unlimited-OCR",
-        weights_revision="abc",
-        smoke=False,
-        override_reason="testing override path",
+        backend="pytorch", dataset_version="v1.6",
+        omnidocbench_dir="/data", gt_json="/gt.json", omnidocbench_repo="/odb",
+        result_dir="/res", launcher="/bin/true", model_id="baidu/Unlimited-OCR",
+        weights_revision="abc", smoke=False, override_reason="testing override path",
     )
     assert res.verdict == "OVERRIDE"
     assert published  # override → publishes
@@ -900,7 +840,6 @@ External calls (the eval launcher, the scorer, ``gh``, ``git``) are wrapped in
 small named functions so tests monkeypatch them and never touch the GPU or
 network. Run on the 4-GPU host; CI has no AMD GPU.
 """
-
 from __future__ import annotations
 
 import argparse
@@ -972,9 +911,8 @@ def select_previous_manifest(
 # --------------------------------------------------------------------------- #
 # External wrappers (monkeypatched in tests)
 # --------------------------------------------------------------------------- #
-def run_eval(
-    *, omnidocbench_dir: str, pred_dir: str, launcher: str, limit: int = 0, extra_args: list[str] | None = None
-) -> None:
+def run_eval(*, omnidocbench_dir: str, pred_dir: str, launcher: str,
+             limit: int = 0, extra_args: list[str] | None = None) -> None:
     """Run the 4-GPU direct-path eval launcher writing {stem}.md into pred_dir."""
     cmd = [launcher, omnidocbench_dir, pred_dir]
     if limit:
@@ -985,13 +923,11 @@ def run_eval(
     subprocess.run(cmd, check=True)  # noqa: S603
 
 
-def score_predictions(
-    *, omnidocbench_repo: str, gt_json: str, pred_dir: str, result_dir: str, save_name: str
-) -> dict[str, Any]:
+def score_predictions(*, omnidocbench_repo: str, gt_json: str, pred_dir: str,
+                      result_dir: str, save_name: str) -> dict[str, Any]:
     """Run the official scorer and return parsed metrics."""
     cfg = write_eval_config(
-        gt_json=gt_json,
-        pred_dir=pred_dir,
+        gt_json=gt_json, pred_dir=pred_dir,
         out_path=str(Path(omnidocbench_repo) / "configs" / "end2end.yaml"),
     )
     run_scorer(omnidocbench_repo=omnidocbench_repo, config_path=cfg)
@@ -1013,9 +949,8 @@ def gh(*args: str) -> str:
     return _run(["gh", *args])
 
 
-def publish_release(
-    *, manifest: dict, manifest_path: Path, tag: str, predictions_zip: Path, override: dict | None
-) -> str:
+def publish_release(*, manifest: dict, manifest_path: Path, tag: str,
+                    predictions_zip: Path, override: dict | None) -> str:
     """Manifest-via-PR → merge → tag → gh release. Returns the Release URL."""
     branch = tag.replace("/", "-")
     git("checkout", "-b", branch)
@@ -1073,13 +1008,8 @@ def release(
     eval_fn(omnidocbench_dir=omnidocbench_dir, pred_dir=pred_dir, launcher=launcher, limit=limit)
 
     save_name = f"{Path(pred_dir).name}_quick_match"
-    metrics = score_fn(
-        omnidocbench_repo=omnidocbench_repo,
-        gt_json=gt_json,
-        pred_dir=pred_dir,
-        result_dir=result_dir,
-        save_name=save_name,
-    )
+    metrics = score_fn(omnidocbench_repo=omnidocbench_repo, gt_json=gt_json,
+                       pred_dir=pred_dir, result_dir=result_dir, save_name=save_name)
     metrics["page_count"] = len(list(Path(pred_dir).glob("*.md")))
     metrics["looping_pages_detected"] = detect_looping_pages(pred_dir)
 
@@ -1093,15 +1023,9 @@ def release(
 
     manifest = build_manifest(
         metrics=metrics,
-        model={
-            "id": model_id,
-            "weights_revision": weights_revision,
-            "dtype": "bfloat16",
-            "image_mode": "gundam",
-            "no_repeat_ngram_size": 35,
-            "ngram_window": 128,
-            "max_length": 32768,
-        },
+        model={"id": model_id, "weights_revision": weights_revision, "dtype": "bfloat16",
+               "image_mode": "gundam", "no_repeat_ngram_size": 35, "ngram_window": 128,
+               "max_length": 32768},
         dataset={"version": dataset_version},
         predictions_ref=predictions_ref,
         timing={"backend": f"{backend}-direct", "tok_per_sec": None},  # filled by real eval timing
@@ -1113,10 +1037,8 @@ def release(
     gate_res = evaluate(manifest, prev, override_reason=override_reason, run_by=run_by)
     manifest["gate"] = {
         "verdict": gate_res.verdict,
-        "checks": [
-            {"name": c.name, "curr": c.curr, "prev": c.prev, "delta": c.delta, "passed": c.passed}
-            for c in gate_res.checks
-        ],
+        "checks": [{"name": c.name, "curr": c.curr, "prev": c.prev,
+                    "delta": c.delta, "passed": c.passed} for c in gate_res.checks],
         "speed": ({"name": gate_res.speed.name, "delta": gate_res.speed.delta} if gate_res.speed else None),
         "override": gate_res.override,
         "authoritative": not smoke,
@@ -1131,7 +1053,7 @@ def release(
 
     if gate_res.verdict == "BLOCK":
         logger.error("GATE BLOCKED — regressed: %s", [c.name for c in gate_res.regressed])
-        logger.error('Fix it, or re-run with --allow-regression "<reason>".')
+        logger.error("Fix it, or re-run with --allow-regression \"<reason>\".")
         sys.exit(2)
 
     if smoke:
@@ -1142,13 +1064,8 @@ def release(
     with zipfile.ZipFile(predictions_zip, "w", zipfile.ZIP_DEFLATED) as z:
         for md in sorted(Path(pred_dir).glob("*.md")):
             z.write(md, md.name)
-    url = publish_fn(
-        manifest=manifest,
-        manifest_path=manifest_path,
-        tag=tag,
-        predictions_zip=predictions_zip,
-        override=gate_res.override,
-    )
+    url = publish_fn(manifest=manifest, manifest_path=manifest_path, tag=tag,
+                     predictions_zip=predictions_zip, override=gate_res.override)
     logger.info("Released %s → %s", tag, url)
     return gate_res
 
@@ -1166,29 +1083,18 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--weights-revision", default="84757cb0")
     ap.add_argument("--limit", type=int, default=0, help="0 = full eval; N = first N pages (smoke use --smoke)")
     ap.add_argument("--smoke", action="store_true", help="run pipeline on 4 pages; no tag/release")
-    ap.add_argument(
-        "--allow-regression",
-        default=None,
-        metavar="REASON",
-        help="override the gate; REASON is recorded in the manifest + Release notes",
-    )
+    ap.add_argument("--allow-regression", default=None, metavar="REASON",
+                    help="override the gate; REASON is recorded in the manifest + Release notes")
     args = ap.parse_args(argv)
 
     gt_json = args.gt_json or str(Path(args.omnidocbench_dir) / "omnidocbench.json")
     limit = 4 if args.smoke and not args.limit else args.limit
     release(
-        backend=args.backend,
-        dataset_version=args.dataset_version,
-        omnidocbench_dir=args.omnidocbench_dir,
-        gt_json=gt_json,
-        omnidocbench_repo=args.omnidocbench_repo,
-        result_dir=args.result_dir,
-        launcher=args.launcher,
-        model_id=args.model,
-        weights_revision=args.weights_revision,
-        limit=limit,
-        smoke=args.smoke,
-        override_reason=args.allow_regression,
+        backend=args.backend, dataset_version=args.dataset_version,
+        omnidocbench_dir=args.omnidocbench_dir, gt_json=gt_json,
+        omnidocbench_repo=args.omnidocbench_repo, result_dir=args.result_dir,
+        launcher=args.launcher, model_id=args.model, weights_revision=args.weights_revision,
+        limit=limit, smoke=args.smoke, override_reason=args.allow_regression,
     )
 
 

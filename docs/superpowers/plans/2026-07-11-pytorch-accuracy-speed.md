@@ -62,7 +62,6 @@ Resolves the checkpoint-drift confound (`84757cb0` vs `ee63731b`) that made the 
 ```python
 # tests/test_weights.py
 """Weights revision pinning — removes checkpoint drift from accuracy A/B."""
-
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -91,7 +90,9 @@ def test_load_model_pinned_passes_revision():
     with patch("rocm_ocr.weights.AutoModel") as am, patch("rocm_ocr.weights.AutoTokenizer") as tok:
         am.from_pretrained.return_value = MagicMock(name="model")
         tok.from_pretrained.return_value = MagicMock(name="tok")
-        model, tokenizer = weights.load_model_pinned("baidu/Unlimited-OCR", "abc123", dtype="bfloat16", device="cuda")
+        model, tokenizer = weights.load_model_pinned(
+            "baidu/Unlimited-OCR", "abc123", dtype="bfloat16", device="cuda"
+        )
         am.from_pretrained.assert_called_once()
         kwargs = am.from_pretrained.call_args.kwargs
         assert kwargs["revision"] == "abc123"
@@ -161,7 +162,9 @@ def load_model_pinned(
     ``revision=None`` loads the default (latest) revision — only use for a fresh
     baseline; pin the result via :func:`write_pinned_revision`.
     """
-    model = AutoModel.from_pretrained(model_ref, revision=revision, trust_remote_code=True, torch_dtype=dtype).eval()
+    model = AutoModel.from_pretrained(
+        model_ref, revision=revision, trust_remote_code=True, torch_dtype=dtype
+    ).eval()
     if device:
         model = model.to(device)
     tokenizer = AutoTokenizer.from_pretrained(model_ref, revision=revision, trust_remote_code=True)
@@ -219,24 +222,24 @@ Establishes the first measured speed baseline (today `timing.tok_per_sec` is `nu
 ```python
 # tests/test_benchmark.py
 """Speed measurement harness — latency breakdown + throughput + VRAM."""
-
 from rocm_ocr.benchmark import LatencyBreakdown, measure_run
 
 
 def test_latency_breakdown_sums():
     """total_ms is the sum of the stage times."""
-    lb = LatencyBreakdown(
-        load_ms=10.0, preprocess_ms=20.0, vision_prefill_ms=30.0, decode_ms=100.0, postprocess_ms=5.0, total_ms=0.0
-    )
+    lb = LatencyBreakdown(load_ms=10.0, preprocess_ms=20.0, vision_prefill_ms=30.0,
+                          decode_ms=100.0, postprocess_ms=5.0, total_ms=0.0)
     assert abs(lb.total_ms - 165.0) < 1e-6 or lb.total_ms == 0.0  # see measure_run fills total
 
 
 def test_measure_run_throughput_and_speedup():
     """measure_run derives pages_per_sec, tok_per_sec (None here), and leaves speedup to caller."""
-    timings = [LatencyBreakdown(10, 20, 30, 100, 5, 165) for _ in range(100)]
+    timings = [
+        LatencyBreakdown(10, 20, 30, 100, 5, 165) for _ in range(100)
+    ]
     block = measure_run(timings, page_count=100, wall_s=20.0, total_tokens=50000)
-    assert abs(block["pages_per_sec"] - 5.0) < 1e-6  # 100 / 20
-    assert abs(block["tok_per_sec"] - 2500.0) < 1e-6  # 50000 / 20
+    assert abs(block["pages_per_sec"] - 5.0) < 1e-6      # 100 / 20
+    assert abs(block["tok_per_sec"] - 2500.0) < 1e-6     # 50000 / 20
     assert block["mean_decode_ms"] == 100.0
     assert block["page_count"] == 100
 
@@ -323,14 +326,9 @@ def measure_run(
         "mean_decode_ms": mean(t.decode_ms for t in timings) if timings else 0.0,
         "mean_postprocess_ms": mean(t.postprocess_ms for t in timings) if timings else 0.0,
     }
-    total_mean = (
-        mean(
-            t.total_ms or sum([t.load_ms, t.preprocess_ms, t.vision_prefill_ms, t.decode_ms, t.postprocess_ms])
-            for t in timings
-        )
-        if timings
-        else 0.0
-    )
+    total_mean = mean(t.total_ms or sum([t.load_ms, t.preprocess_ms, t.vision_prefill_ms,
+                                         t.decode_ms, t.postprocess_ms]) for t in timings
+                     ) if timings else 0.0
     safe_wall = wall_s if wall_s > 0 else 0.0
     return {
         "backend": "pytorch",
@@ -406,7 +404,6 @@ The frozen-accuracy enforcement point. Runs a fixed page-set through the current
 ```python
 # tests/test_identity_gate.py
 """Identity gate — Overall Δ ≤ 0.05 between reference and candidate paths."""
-
 from rocm_ocr import identity_gate as ig
 
 
@@ -554,21 +551,10 @@ def run_gate(
     delta = (cand_ov - ref_ov) if (ref_ov is not None and cand_ov is not None) else None
     changed = _count_changed(reference_pred_dir, candidate_pred_dir)
     verdict = decide(delta)
-    logger.info(
-        "identity gate: ref=%.4f cand=%.4f Δ=%.4f changed=%d -> %s",
-        ref_ov or 0.0,
-        cand_ov or 0.0,
-        delta if delta is not None else 0.0,
-        changed,
-        verdict,
-    )
-    return {
-        "overall_delta": delta,
-        "changed_pages": changed,
-        "verdict": verdict,
-        "reference_overall": ref_ov,
-        "candidate_overall": cand_ov,
-    }
+    logger.info("identity gate: ref=%.4f cand=%.4f Δ=%.4f changed=%d -> %s",
+                ref_ov or 0.0, cand_ov or 0.0, delta if delta is not None else 0.0, changed, verdict)
+    return {"overall_delta": delta, "changed_pages": changed, "verdict": verdict,
+            "reference_overall": ref_ov, "candidate_overall": cand_ov}
 ```
 
 - [ ] **Step 4: Run test to verify it passes**
@@ -592,7 +578,6 @@ Usage:
       --scorer-python /root/ocr-eval/OmniDocBench/.venv/bin/python \
       --work-dir /tmp/gate_run
 """
-
 from __future__ import annotations
 
 import argparse
@@ -652,7 +637,6 @@ Co-Authored-By: Claude <noreply@anthropic.com>"
 ```python
 # tests/test_batching.py
 """BatchedInputBuilder — left-padding + mask alignment (CPU-only logic)."""
-
 import torch
 
 from rocm_ocr.batching import BatchedInputBuilder, PageInputs
@@ -743,19 +727,19 @@ class PageInputs:
 
     input_ids: list[int]
     images_seq_mask: list[bool]
-    patches: torch.Tensor  # [n_local_crops, 3, image_size, image_size]
-    image_ori: torch.Tensor  # [n_global_views, 3, base_size, base_size]
-    spatial_crop: torch.Tensor  # [n_global_views, 2]
+    patches: torch.Tensor            # [n_local_crops, 3, image_size, image_size]
+    image_ori: torch.Tensor          # [n_global_views, 3, base_size, base_size]
+    spatial_crop: torch.Tensor       # [n_global_views, 2]
 
 
 @dataclass
 class BatchedInputs:
     """N pages left-padded into one generate() call."""
 
-    input_ids: torch.Tensor  # [N, L_max]
-    attention_mask: torch.Tensor  # [N, L_max]
+    input_ids: torch.Tensor           # [N, L_max]
+    attention_mask: torch.Tensor      # [N, L_max]
     images: list[tuple[torch.Tensor, torch.Tensor]]  # N x (patches, image_ori)
-    images_seq_mask: torch.Tensor  # [N, L_max]
+    images_seq_mask: torch.Tensor     # [N, L_max]
     images_spatial_crop: list[torch.Tensor]  # N x [n_views, 2]
 
 
@@ -823,7 +807,8 @@ def build_page_inputs(
 
     from PIL import ImageOps  # noqa: PLC0415
 
-    global_view = ImageOps.pad(image, (base_size, base_size), color=tuple(int(x * 255) for x in image_transform.mean))
+    global_view = ImageOps.pad(image, (base_size, base_size),
+                               color=tuple(int(x * 255) for x in image_transform.mean))
     images_list.append(image_transform(global_view).to(torch.bfloat16))
     images_spatial_crop.append(crop_ratio)
     for crop in images_crop_raw:
@@ -848,14 +833,14 @@ def build_page_inputs(
     images_seq_mask = [False] + images_seq_mask
 
     image_ori = torch.stack(images_list, dim=0) if images_list else torch.zeros((1, 3, base_size, base_size))
-    patches = torch.stack(images_crop_list, dim=0) if images_crop_list else torch.zeros((1, 3, image_size, image_size))
+    patches = (torch.stack(images_crop_list, dim=0) if images_crop_list
+               else torch.zeros((1, 3, image_size, image_size)))
     return PageInputs(
         input_ids=tokenized_str,
         images_seq_mask=images_seq_mask,
         patches=patches,
         image_ori=image_ori,
-        spatial_crop=torch.tensor(images_spatial_crop, dtype=torch.long)
-        if images_spatial_crop
+        spatial_crop=torch.tensor(images_spatial_crop, dtype=torch.long) if images_spatial_crop
         else torch.zeros((1, 2), dtype=torch.long),
     )
 
@@ -873,9 +858,9 @@ class BatchedInputBuilder:
         for i, p in enumerate(pages):
             L = len(p.input_ids)
             # left-pad: real tokens at the right end
-            input_ids[i, max_len - L :] = torch.tensor(p.input_ids, dtype=torch.long)
-            attention_mask[i, max_len - L :] = 1
-            images_seq_mask[i, max_len - L :] = torch.tensor(p.images_seq_mask, dtype=torch.bool)
+            input_ids[i, max_len - L:] = torch.tensor(p.input_ids, dtype=torch.long)
+            attention_mask[i, max_len - L:] = 1
+            images_seq_mask[i, max_len - L:] = torch.tensor(p.images_seq_mask, dtype=torch.bool)
         images = [(p.patches, p.image_ori) for p in pages]
         images_spatial_crop = [p.spatial_crop for p in pages]
         return BatchedInputs(
@@ -899,7 +884,6 @@ This is the go/no-go step. Run on the real model: build 2 pages, generate each a
 ```python
 # /tmp/drisk_batch2.py  (NOT committed — scratch verification)
 import sys, torch
-
 sys.path.insert(0, "/root/models/Unlimited-OCR")
 sys.path.insert(0, "/workspace/Unlimited-OCR-ROCm/src")
 from transformers import AutoTokenizer, AutoModel
@@ -908,47 +892,28 @@ from rocm_ocr.batching import build_page_inputs, BatchedInputBuilder
 
 model, tok = load_model_pinned("/root/models/Unlimited-OCR", resolve_revision(None))
 PROMPT = "<image>document parsing."
-imgs = [
-    "/workspace/OmniDocBench_data/images/<pageA>.png",
-    "/workspace/OmniDocBench_data/images/<pageB>.png",
-]  # pick 2 real pages
-
+imgs = ["/workspace/OmniDocBench_data/images/<pageA>.png",
+        "/workspace/OmniDocBench_data/images/<pageB>.png"]  # pick 2 real pages
 
 def gen_single(page):
-    model.infer(
-        tok,
-        prompt=PROMPT,
-        image_file=page,
-        base_size=1024,
-        image_size=640,
-        no_repeat_ngram_size=35,
-        ngram_window=128,
-        save_results=False,
-    )
+    model.infer(tok, prompt=PROMPT, image_file=page, base_size=1024, image_size=640,
+                no_repeat_ngram_size=35, ngram_window=128, save_results=False)
     # capture via a direct generate instead — see note below
-
 
 # Batched path:
 import sys  # resolve the ngram processor from the loaded model's module (NOT a bare import)
-
 _proc_cls = sys.modules[model.__class__.__module__].SlidingWindowNoRepeatNgramProcessor
 pages = [build_page_inputs(model, tok, im, prompt=PROMPT) for im in imgs]
 b = BatchedInputBuilder.batch(pages, pad_token_id=tok.pad_token_id or 0)
 with torch.autocast("cuda", dtype=torch.bfloat16), torch.no_grad():
-    out = model.generate(
-        input_ids=b.input_ids.cuda(),
-        attention_mask=b.attention_mask.cuda(),
+    out = model.generate(input_ids=b.input_ids.cuda(), attention_mask=b.attention_mask.cuda(),
         images=[(pg.patches.cuda(), pg.image_ori.cuda()) for pg in pages],
-        images_seq_mask=b.images_seq_mask.cuda(),
-        images_spatial_crop=b.images_spatial_crop,
-        max_length=32768,
-        do_sample=False,
-        eos_token_id=tok.eos_token_id,
+        images_seq_mask=b.images_seq_mask.cuda(), images_spatial_crop=b.images_spatial_crop,
+        max_length=32768, do_sample=False, eos_token_id=tok.eos_token_id,
         logits_processor=[_proc_cls(35, 128)],
-        use_cache=True,
-    )
+        use_cache=True)
 for i in range(2):
-    print(i, tok.decode(out[i][b.input_ids.shape[1] :], skip_special_tokens=False)[:200])
+    print(i, tok.decode(out[i][b.input_ids.shape[1]:], skip_special_tokens=False)[:200])
 ```
 
 > **Implementer note:** the reference single-page output is `model.infer(...)` on each page individually (it already decodes + strips EOS). Compare the batched decoded text to the single-page `result.md` text for both pages. The `_ring_window` / `sliding_window=None` toggling that `infer` does (lines 998-1000) must be replicated around the batched `generate` — wrap the call the same way.
@@ -985,7 +950,6 @@ Wraps the batched builder + `model.generate` + the locked decoding contract (ngr
 ```python
 # tests/test_engine.py
 """Engine — batched generate wrapper + postprocess (logic with mocked model)."""
-
 from unittest.mock import MagicMock
 
 import torch
@@ -997,20 +961,17 @@ def _fake_page(n: int):
     """A real PageInputs of input length n (so bucketing's len(page.input_ids) works)."""
     from rocm_ocr.batching import PageInputs
 
-    return PageInputs(
-        input_ids=list(range(n)),
-        images_seq_mask=[False] * n,
-        patches=torch.zeros(1, 3, 640, 640),
-        image_ori=torch.zeros(1, 3, 1024, 1024),
-        spatial_crop=torch.tensor([1, 1]),
-    )
+    return PageInputs(input_ids=list(range(n)), images_seq_mask=[False] * n,
+                      patches=torch.zeros(1, 3, 640, 640), image_ori=torch.zeros(1, 3, 1024, 1024),
+                      spatial_crop=torch.tensor([1, 1]))
 
 
 def test_infer_batch_buckets_by_length_and_preserves_order(monkeypatch):
     """infer_batch groups pages by input length (same-length zero-pad batching only —
     Task 4 de-risk) and preserves input order."""
     lengths = {"a.png": 3, "b.png": 3, "c.png": 4}  # two length-3 pages, one length-4
-    monkeypatch.setattr(engine, "build_page_inputs", lambda model, tok, p, **kw: _fake_page(lengths[p]))
+    monkeypatch.setattr(engine, "build_page_inputs",
+                        lambda model, tok, p, **kw: _fake_page(lengths[p]))
     seen_shapes: list[tuple[int, int]] = []
     model = MagicMock()
 
@@ -1165,24 +1126,17 @@ def infer_batch(
     pad_token_id = getattr(tokenizer, "pad_token_id", None) or 0
     buckets: dict[int, list[tuple[int, PageInputs]]] = {}
     for i, image_path in enumerate(image_paths):
-        page = build_page_inputs(
-            model, tokenizer, image_path, prompt=prompt, base_size=base_size, image_size=image_size
-        )
+        page = build_page_inputs(model, tokenizer, image_path, prompt=prompt,
+                                 base_size=base_size, image_size=image_size)
         buckets.setdefault(len(page.input_ids), []).append((i, page))
     results: list[str | None] = [None] * len(image_paths)
     for items in buckets.values():
         for start in range(0, len(items), batch_size):
-            chunk = items[start : start + batch_size]
+            chunk = items[start:start + batch_size]
             batch = BatchedInputBuilder.batch([page for _, page in chunk], pad_token_id=pad_token_id)
             prompt_len = batch.input_ids.shape[1]
-            out = _generate_batch(
-                model,
-                tokenizer,
-                batch,
-                no_repeat_ngram_size=no_repeat_ngram_size,
-                ngram_window=ngram_window,
-                max_length=max_length,
-            )
+            out = _generate_batch(model, tokenizer, batch, no_repeat_ngram_size=no_repeat_ngram_size,
+                                  ngram_window=ngram_window, max_length=max_length)
             for j, (orig_idx, _page) in enumerate(chunk):
                 text = tokenizer.decode(out[j][prompt_len:], skip_special_tokens=False)
                 if text.endswith(EOS_STOP):
@@ -1241,13 +1195,9 @@ def test_infer_batch_async_parallel_preprocess(monkeypatch):
     def fake_build(model, tok, p, **kw):
         built.append(p)
         n = lengths[p]
-        return PageInputs(
-            input_ids=list(range(n)),
-            images_seq_mask=[False] * n,
-            patches=torch.zeros(1, 3, 640, 640),
-            image_ori=torch.zeros(1, 3, 1024, 1024),
-            spatial_crop=torch.tensor([1, 1]),
-        )
+        return PageInputs(input_ids=list(range(n)), images_seq_mask=[False] * n,
+                          patches=torch.zeros(1, 3, 640, 640), image_ori=torch.zeros(1, 3, 1024, 1024),
+                          spatial_crop=torch.tensor([1, 1]))
 
     monkeypatch.setattr(engine, "build_page_inputs", fake_build)
 
@@ -1262,8 +1212,8 @@ def test_infer_batch_async_parallel_preprocess(monkeypatch):
     tok.decode.side_effect = lambda ids, skip_special_tokens=False: ",".join(str(int(i)) for i in ids)
     paths = [f"p{i}.png" for i in range(6)]
     out = engine.infer_batch_async(model, tok, paths, batch_size=8, n_workers=3)
-    assert len(out) == 6  # one output per page
-    assert set(built) == set(paths)  # every page preprocessed (in parallel)
+    assert len(out) == 6                 # one output per page
+    assert set(built) == set(paths)      # every page preprocessed (in parallel)
     assert all(r is not None for r in out)
 ```
 
@@ -1297,17 +1247,11 @@ def _generate_bucketed(
     results: list[str | None] = [None] * len(indexed_pages)
     for items in buckets.values():
         for start in range(0, len(items), batch_size):
-            chunk = items[start : start + batch_size]
+            chunk = items[start:start + batch_size]
             batch = BatchedInputBuilder.batch([page for _, page in chunk], pad_token_id=pad_token_id)
             prompt_len = batch.input_ids.shape[1]
-            out = _generate_batch(
-                model,
-                tokenizer,
-                batch,
-                no_repeat_ngram_size=no_repeat_ngram_size,
-                ngram_window=ngram_window,
-                max_length=max_length,
-            )
+            out = _generate_batch(model, tokenizer, batch, no_repeat_ngram_size=no_repeat_ngram_size,
+                                  ngram_window=ngram_window, max_length=max_length)
             for j, (orig_idx, _page) in enumerate(chunk):
                 text = tokenizer.decode(out[j][prompt_len:], skip_special_tokens=False)
                 if text.endswith(EOS_STOP):
@@ -1338,15 +1282,8 @@ def infer_batch(
         for i, p in enumerate(image_paths)
     ]
     results = _generate_bucketed(
-        model,
-        tokenizer,
-        indexed_pages,
-        batch_size=batch_size,
-        pad_token_id=pad_token_id,
-        no_repeat_ngram_size=no_repeat_ngram_size,
-        ngram_window=ngram_window,
-        max_length=max_length,
-    )
+        model, tokenizer, indexed_pages, batch_size=batch_size, pad_token_id=pad_token_id,
+        no_repeat_ngram_size=no_repeat_ngram_size, ngram_window=ngram_window, max_length=max_length)
     return [r or "" for r in results]
 
 
@@ -1373,21 +1310,17 @@ def infer_batch_async(
 
     def build_one(i_path: tuple[int, str]) -> tuple[int, PageInputs]:
         i, p = i_path
-        return i, build_page_inputs(model, tokenizer, p, prompt=prompt, base_size=base_size, image_size=image_size)
+        return i, build_page_inputs(model, tokenizer, p, prompt=prompt,
+                                    base_size=base_size, image_size=image_size)
 
     with ThreadPoolExecutor(max_workers=n_workers) as pool:
         indexed_pages = list(pool.map(build_one, list(enumerate(image_paths))))
     pad_token_id = getattr(tokenizer, "pad_token_id", None) or 0
     results = _generate_bucketed(
-        model,
-        tokenizer,
-        indexed_pages,
-        batch_size=batch_size,
-        pad_token_id=pad_token_id,
+        model, tokenizer, indexed_pages, batch_size=batch_size, pad_token_id=pad_token_id,
         no_repeat_ngram_size=kwargs.get("no_repeat_ngram_size", 35),
         ngram_window=kwargs.get("ngram_window", 128),
-        max_length=kwargs.get("max_length", 32768),
-    )
+        max_length=kwargs.get("max_length", 32768))
     return [r or "" for r in results]
 ```
 
@@ -1425,7 +1358,6 @@ Replaces round-robin sharding (page cost varies ~100×) with cost-estimated bala
 ```python
 # tests/test_scheduler.py
 """Load-balanced multi-GPU sharding (replaces round-robin)."""
-
 import os
 
 from rocm_ocr.scheduler import balance_shards, estimate_cost, write_shard_files
@@ -1565,7 +1497,6 @@ Pins weights, runs engine.infer_batch_async over a (balanced) shard with per-sta
 timing, writes one .md per page, and emits a manifest with measured timing.
 Score separately with scripts/run_identity_gate.py or the scorer directly.
 """
-
 from __future__ import annotations
 
 import argparse
@@ -1626,7 +1557,7 @@ def main() -> None:
             backend="pytorch-batched",
         )
         write_manifest(manifest, args.manifest_out or manifest_filename(version="speed-batched"))
-    print(f"[fast] done {len(imgs)} pages in {wall:.0f}s ({len(imgs) / max(wall, 1):.2f} pages/s)", flush=True)
+    print(f"[fast] done {len(imgs)} pages in {wall:.0f}s ({len(imgs)/max(wall,1):.2f} pages/s)", flush=True)
 
 
 if __name__ == "__main__":
@@ -1642,7 +1573,6 @@ Runs model.infer one page at a time over a fixed page set with per-stage CUDA-ev
 timing and writes a speed-baseline manifest. This is the 'before' number every
 later lever is compared against.
 """
-
 from __future__ import annotations
 
 import argparse
@@ -1671,28 +1601,15 @@ def main() -> None:
     t0 = time.time()
     for im in imgs:
         ts = time.perf_counter()
-        model.infer(
-            tok,
-            prompt="<image>document parsing.",
-            image_file=im,
-            base_size=1024,
-            image_size=640,
-            no_repeat_ngram_size=35,
-            ngram_window=128,
-            save_results=False,
-        )
+        model.infer(tok, prompt="<image>document parsing.", image_file=im, base_size=1024,
+                    image_size=640, no_repeat_ngram_size=35, ngram_window=128, save_results=False)
     wall = time.time() - t0
     timing = measure_run([], page_count=len(imgs), wall_s=wall, total_tokens=0)
-    manifest = build_manifest(
-        metrics={"overall": None},
-        model={"id": "baidu/Unlimited-OCR"},
-        dataset={"version": "v1.6"},
-        predictions_ref="speed-baseline",
-        timing=timing,
-        backend="pytorch-direct",
-    )
+    manifest = build_manifest(metrics={"overall": None}, model={"id": "baidu/Unlimited-OCR"},
+                              dataset={"version": "v1.6"}, predictions_ref="speed-baseline",
+                              timing=timing, backend="pytorch-direct")
     write_manifest(manifest, args.manifest_out)
-    print(f"[baseline] {len(imgs)} pages in {wall:.0f}s ({len(imgs) / max(wall, 1):.2f} pages/s)")
+    print(f"[baseline] {len(imgs)} pages in {wall:.0f}s ({len(imgs)/max(wall,1):.2f} pages/s)")
 
 
 if __name__ == "__main__":
@@ -1764,7 +1681,6 @@ An experiment, not a guaranteed lever. Wire an opt-in `compile` flag, measure, a
 def test_compile_disabled_returns_model_unchanged():
     """With enabled=False the model object is returned unchanged (no compile call)."""
     from rocm_ocr import engine
-
     m = MagicMock()
     out = engine.compile_for_inference(m, enabled=False)
     assert out is m
@@ -1774,7 +1690,6 @@ def test_compile_enabled_attempts_compile(monkeypatch):
     """With enabled=True, torch.compile is invoked on the forward."""
     from rocm_ocr import engine
     import torch
-
     called = {}
     real_model = torch.nn.Linear(2, 2)
     monkeypatch.setattr(engine.torch, "compile", lambda fn, **kw: called.setdefault("compiled", fn) or fn)
@@ -1859,27 +1774,20 @@ Second optional lever. Same gate discipline as Task 9.
 def test_reduce_overhead_flag_plumbed(monkeypatch):
     """reduce_overhead=True sets generation config reduce_generation_overhead."""
     from rocm_ocr import engine
-
     captured = {}
     model = MagicMock()
-    model.generate.side_effect = lambda **kw: captured.update(kw) or torch.tensor([[1, 2, 3]])
+    model.generate.side_effect = lambda **kw: captured.update(kw) or torch.tensor([[1,2,3]])
     model.config = MagicMock(sliding_window_size=128, sliding_window=128)
     fake_batch = MagicMock()
     fake_batch.input_ids.cuda.return_value = torch.tensor([[1]])
-    fake_batch.input_ids.shape = (1, 1)
+    fake_batch.input_ids.shape = (1,1)
     fake_batch.attention_mask.cuda.return_value = torch.tensor([[1]])
     fake_batch.images_seq_mask.cuda.return_value = torch.tensor([[False]])
-    fake_batch.images = [(torch.zeros(1, 3, 640, 640), torch.zeros(1, 3, 1024, 1024))]
-    fake_batch.images_spatial_crop = [torch.tensor([[1, 1]])]
-    engine._generate_batch(
-        model,
-        MagicMock(eos_token_id=1),
-        fake_batch,
-        no_repeat_ngram_size=35,
-        ngram_window=128,
-        max_length=32768,
-        reduce_overhead=True,
-    )
+    fake_batch.images = [(torch.zeros(1,3,640,640), torch.zeros(1,3,1024,1024))]
+    fake_batch.images_spatial_crop = [torch.tensor([[1,1]])]
+    engine._generate_batch(model, MagicMock(eos_token_id=1), fake_batch,
+                           no_repeat_ngram_size=35, ngram_window=128, max_length=32768,
+                           reduce_overhead=True)
     assert captured.get("reduce_generation_overhead") is True
 ```
 
@@ -2055,7 +1963,6 @@ The 386-page "moderate tail" is the bulk of the gap. Decompose per-page EditDist
 ```python
 # tests/test_moderate_tail_decomp.py
 """Moderate-tail decomposition — categorization logic (no scorer needed)."""
-
 from scripts.analysis.moderate_tail_decomp import categorize
 
 
@@ -2098,7 +2005,6 @@ attribution in docs/parity/moderate-tail-attribution-2026-07-11.md.
 This is ANALYSIS, not an accuracy lever. Per-page-type decoding experiments
 (run separately, gated) reference these categories.
 """
-
 from __future__ import annotations
 
 import re
@@ -2169,7 +2075,6 @@ def main() -> None:
     args = ap.parse_args()
     rows = decompose(args.pred_dir, args.gt_json)
     import json  # noqa: PLC0415
-
     Path(args.out).write_text(json.dumps(rows, ensure_ascii=False, indent=2))
     counts = Counter(r["category"] for r in rows)
     print(dict(counts))

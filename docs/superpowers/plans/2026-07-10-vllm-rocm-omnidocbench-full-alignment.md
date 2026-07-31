@@ -66,7 +66,6 @@ Create `tests/test_postprocess.py`:
 
 ```python
 """Tests for the shared vLLM output post-processor (decode_bpe + transforms)."""
-
 from __future__ import annotations
 
 from rocm_ocr.postprocess import decode_bpe, postprocess_ocr_output
@@ -149,7 +148,6 @@ reference (``modeling_unlimitedocr.py:1069-1089``).
 Single source of truth for the postprocess step — used by
 ``scripts/run_omnidocbench_vllm.py`` and the ``eval10.py`` smoke test.
 """
-
 from __future__ import annotations
 
 import re
@@ -165,7 +163,11 @@ _DET_PATTERN = r"(<\|det\|>\s*([A-Za-z_][\w-]*)\s*(\[[^\]]+\])\s*<\|/det\|>)"
 
 def _bpe_bytes_to_unicode() -> dict[str, int]:
     """GPT-2 byte->unicode mapping (reversible). Returns {byte_char_str: byte_int}."""
-    bs = list(range(ord("!"), ord("~") + 1)) + list(range(ord("¡"), ord("¬") + 1)) + list(range(ord("®"), ord("ÿ") + 1))
+    bs = (
+        list(range(ord("!"), ord("~") + 1))
+        + list(range(ord("¡"), ord("¬") + 1))
+        + list(range(ord("®"), ord("ÿ") + 1))
+    )
     cs = bs[:]
     n = 0
     for b in range(256):
@@ -226,7 +228,11 @@ def postprocess_ocr_output(outputs: str) -> str:
     for idx, span in enumerate(images):
         outputs = outputs.replace(span, f"![](images/{idx}.jpg)\n")
     for span in others:
-        outputs = outputs.replace(span, "").replace("\\coloneqq", ":=").replace("\\eqqcolon", "=:")
+        outputs = (
+            outputs.replace(span, "")
+            .replace("\\coloneqq", ":=")
+            .replace("\\eqqcolon", "=:")
+        )
     return outputs
 ```
 
@@ -264,7 +270,6 @@ Create `tests/test_run_omnidocbench_vllm.py`:
 
 ```python
 """Tests for the reconciled vLLM OmniDocBench runner payload + postprocess wiring."""
-
 from __future__ import annotations
 
 from rocm_ocr.decoding_contract import CONTRACT
@@ -513,9 +518,7 @@ def main() -> None:
             with open(os.path.join(args.output_dir, "_failures.log"), "a") as f:
                 f.write(f"{base}\t{msg}\n")
     elapsed = time.time() - t0
-    print(
-        f"done: {done} inferences in {elapsed:.0f}s ({done / max(elapsed, 1):.2f} img/s), {retried} retried", flush=True
-    )
+    print(f"done: {done} inferences in {elapsed:.0f}s ({done / max(elapsed, 1):.2f} img/s), {retried} retried", flush=True)
 
 
 if __name__ == "__main__":
@@ -564,7 +567,6 @@ Create `tests/test_vllm_patches.py`:
 
 ```python
 """Tests for the idempotent vLLM patch applier (against a fake site-packages tree)."""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -573,44 +575,44 @@ from rocm_ocr.vllm_patches import apply_edits
 
 # Minimal stubs mirroring the fresh 321fa2d6d vLLM file anchors.
 REGISTRY_STUB = (
-    "_ARCH_MODELS = {\n"
+    '_ARCH_MODELS = {\n'
     '    "DotsOCRForCausalLM": ("dots_ocr", "DotsOCRForCausalLM"),\n'
     '    "OtherForCausalLM": ("other", "OtherForCausalLM"),\n'
-    "}\n"
+    '}\n'
 )
 CONFIGS_INIT_STUB = (
-    "_CLASS_TO_MODULE: dict[str, str] = {\n"
+    '_CLASS_TO_MODULE: dict[str, str] = {\n'
     '    "DotsOCRConfig": "vllm.transformers_utils.configs.dotsocr",\n'
-    "}\n"
-    "__all__ = [\n"
+    '}\n'
+    '__all__ = [\n'
     '    "DotsOCRConfig",\n'
-    "]\n"
+    ']\n'
 )
 CONFIG_STUB = (
-    "_CONFIG_REGISTRY = LazyConfigDict({\n"
+    '_CONFIG_REGISTRY = LazyConfigDict({\n'
     '    dotsocr="DotsOCRConfig",\n'
-    "})\n"
+    '})\n'
     '_SPECULATIVE_DECODING_CONFIGS: set[str] = {"eagle"}\n'
 )
 DEEPSEEK_STUB = (
-    "MAX_CROPS = 32\n"
-    "class DeepseekOCRProcessor:\n"
-    "    def __init__(\n"
-    "        self,\n"
-    "        image_size: int = 1024,\n"
+    'MAX_CROPS = 32\n'
+    'class DeepseekOCRProcessor:\n'
+    '    def __init__(\n'
+    '        self,\n'
+    '        image_size: int = 1024,\n'
     '        strategy: Literal["v1", "v2"] = "v1",\n'
-    "        **kwargs,\n"
-    "    ):\n"
-    "        self.image_size = image_size\n"
-    "    def tokenize_with_images(self, image):\n"
-    "        x = dynamic_preprocess(\n"
-    "            image, image_size=self.image_size\n"
-    "        )\n"
+    '        **kwargs,\n'
+    '    ):\n'
+    '        self.image_size = image_size\n'
+    '    def tokenize_with_images(self, image):\n'
+    '        x = dynamic_preprocess(\n'
+    '            image, image_size=self.image_size\n'
+    '        )\n'
 )
 UNLIMITED_OCR_STUB = (
-    "class UnlimitedOCRForCausalLM(DeepseekOCRForCausalLM):\n"
+    'class UnlimitedOCRForCausalLM(DeepseekOCRForCausalLM):\n'
     '    def __init__(self, *, vllm_config, prefix: str = ""):\n'
-    "        super().__init__(vllm_config=vllm_config, prefix=prefix)\n"
+    '        super().__init__(vllm_config=vllm_config, prefix=prefix)\n'
 )
 
 
@@ -672,7 +674,6 @@ def test_apply_edits_raises_on_missing_anchor(tmp_path: Path) -> None:
     # Corrupt the registry anchor so the DotsOCR line is gone.
     (site / "model_executor" / "models" / "registry.py").write_text("_ARCH_MODELS = {}\n")
     import pytest
-
     with pytest.raises(RuntimeError, match="registry"):
         apply_edits(site, patches)
 ```
@@ -700,7 +701,6 @@ vLLM-version drift). Verified against vLLM commit 321fa2d6d (rocm721, 0.20.2rc1)
 
 CLI: ``python -m rocm_ocr.vllm_patches <vllm_site_dir> <repo_patches_dir>``
 """
-
 from __future__ import annotations
 
 import shutil
@@ -719,8 +719,8 @@ CONFIGS_ALL_FIND = '    "DotsOCRConfig",'
 CONFIGS_ALL_DONE = '"UnlimitedOCRConfig",'
 
 CONFIG_REGISTRY_BLOCK = (
-    "# unlimited-ocr model_type has a hyphen so it cannot be a kwarg above;\n"
-    "# register it post-construction (LazyConfigDict subclasses dict).\n"
+    '# unlimited-ocr model_type has a hyphen so it cannot be a kwarg above;\n'
+    '# register it post-construction (LazyConfigDict subclasses dict).\n'
     '_CONFIG_REGISTRY["unlimited-ocr"] = "UnlimitedOCRConfig"\n\n'
 )
 CONFIG_REGISTRY_FIND = "_SPECULATIVE_DECODING_CONFIGS"
@@ -1016,7 +1016,6 @@ Env (override per GPU):
 Guarded with `if __name__ == "__main__"` for multiprocessing spawn safety.
 Run as a BACKGROUND task: /root/vllm-venv/bin/python scripts/vllm_server.py
 """
-
 import os
 
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
@@ -1035,31 +1034,21 @@ if __name__ == "__main__":
     from vllm.entrypoints.openai.api_server import run_server
 
     parser = make_arg_parser(FlexibleArgumentParser())
-    args = parser.parse_args(
-        [
-            MODEL,
-            "--trust-remote-code",
-            "--served-model-name",
-            "baidu/Unlimited-OCR",
-            "--logits-processors",
-            "vllm.model_executor.models.unlimited_ocr:NGramPerReqLogitsProcessor",
-            "--no-enable-prefix-caching",
-            "--mm-processor-cache-gb",
-            "0",
-            "--gpu-memory-utilization",
-            GPU_MEM,
-            "--max-model-len",
-            "32768",
-            "--port",
-            str(PORT),
-            "--host",
-            "0.0.0.0",
-            "--enforce-eager",
-            "--chat-template",
-            os.path.join(REPO_DIR, "configs", "chat_template.jinja"),
-            "--trust-request-chat-template",
-        ]
-    )
+    args = parser.parse_args([
+        MODEL,
+        "--trust-remote-code",
+        "--served-model-name", "baidu/Unlimited-OCR",
+        "--logits-processors", "vllm.model_executor.models.unlimited_ocr:NGramPerReqLogitsProcessor",
+        "--no-enable-prefix-caching",
+        "--mm-processor-cache-gb", "0",
+        "--gpu-memory-utilization", GPU_MEM,
+        "--max-model-len", "32768",
+        "--port", str(PORT),
+        "--host", "0.0.0.0",
+        "--enforce-eager",
+        "--chat-template", os.path.join(REPO_DIR, "configs", "chat_template.jinja"),
+        "--trust-request-chat-template",
+    ])
     if getattr(args, "model_tag", None) is not None:
         args.model = args.model_tag
     validate_parsed_serve_args(args)
@@ -1110,7 +1099,6 @@ Create `tests/test_score_and_gate.py`:
 
 ```python
 """Tests for the cross-backend score+gate orchestrator."""
-
 from __future__ import annotations
 
 import json
@@ -1153,14 +1141,12 @@ def _write_fake_results(result_dir: Path, save_name: str, overall: float) -> Non
         json.dumps({"notebook_metric_summary": {"overall_notebook": overall}})
     )
     (result_dir / f"{save_name}_metric_result.json").write_text(
-        json.dumps(
-            {
-                "text_block": {"all": {"Edit_dist": {"ALL_page_avg": 0.094}}},
-                "display_formula": {"page": {"CDM": {"ALL": 0.957}}},
-                "table": {"page": {"TEDS": {"ALL": 0.896}, "TEDS_structure_only": {"ALL": 0.928}}},
-                "reading_order": {"all": {"Edit_dist": {"ALL_page_avg": 0.145}}},
-            }
-        )
+        json.dumps({
+            "text_block": {"all": {"Edit_dist": {"ALL_page_avg": 0.094}}},
+            "display_formula": {"page": {"CDM": {"ALL": 0.957}}},
+            "table": {"page": {"TEDS": {"ALL": 0.896}, "TEDS_structure_only": {"ALL": 0.928}}},
+            "reading_order": {"all": {"Edit_dist": {"ALL_page_avg": 0.145}}},
+        })
     )
 
 
@@ -1173,28 +1159,15 @@ def test_cross_backend_pass_when_vllm_within_tolerance(tmp_path, monkeypatch) ->
     ref_path = tmp_path / "ref.yaml"
     ref_path.write_text(yaml.safe_dump(PYTORCH_REF))
 
-    monkeypatch.setattr(
-        mod.em,
-        "capture_git",
-        lambda repo=".": {
-            "commit": "abc123",
-            "short": "abc123",
-            "dirty": False,
-            "branch": "feat/vllm-fused-moe",
-            "tag": None,
-        },
-    )
+    monkeypatch.setattr(mod.em, "capture_git", lambda repo=".": {"commit": "abc123", "short": "abc123", "dirty": False, "branch": "feat/vllm-fused-moe", "tag": None})
     monkeypatch.setattr(mod.em, "capture_env", lambda: {"python": "3.12", "gpus": []})
 
     manifest = mod.build_scored_manifest(
-        result_dir=str(result_dir),
-        save_name=save_name,
+        result_dir=str(result_dir), save_name=save_name,
         reference_manifest=str(ref_path),
         model={"id": "baidu/Unlimited-OCR", "weights_revision": "84757cb0"},
-        dataset={"version": "v1.6"},
-        timing={"backend": "vllm"},
-        predictions_ref="local:///preds",
-        repo=".",
+        dataset={"version": "v1.6"}, timing={"backend": "vllm"},
+        predictions_ref="local:///preds", repo=".",
     )
     assert manifest["backend"] == "vllm"
     assert manifest["cross_backend"] is True
@@ -1211,28 +1184,14 @@ def test_cross_backend_block_when_overall_regression_too_large(tmp_path, monkeyp
     ref_path = tmp_path / "ref.yaml"
     ref_path.write_text(yaml.safe_dump(PYTORCH_REF))
 
-    monkeypatch.setattr(
-        mod.em,
-        "capture_git",
-        lambda repo=".": {
-            "commit": "abc123",
-            "short": "abc123",
-            "dirty": False,
-            "branch": "feat/vllm-fused-moe",
-            "tag": None,
-        },
-    )
+    monkeypatch.setattr(mod.em, "capture_git", lambda repo=".": {"commit": "abc123", "short": "abc123", "dirty": False, "branch": "feat/vllm-fused-moe", "tag": None})
     monkeypatch.setattr(mod.em, "capture_env", lambda: {"python": "3.12", "gpus": []})
 
     manifest = mod.build_scored_manifest(
-        result_dir=str(result_dir),
-        save_name=save_name,
+        result_dir=str(result_dir), save_name=save_name,
         reference_manifest=str(ref_path),
-        model={"id": "baidu/Unlimited-OCR"},
-        dataset={"version": "v1.6"},
-        timing={"backend": "vllm"},
-        predictions_ref="local:///preds",
-        repo=".",
+        model={"id": "baidu/Unlimited-OCR"}, dataset={"version": "v1.6"},
+        timing={"backend": "vllm"}, predictions_ref="local:///preds", repo=".",
     )
     assert manifest["gate"]["verdict"] == "BLOCK"
     assert manifest["cross_backend"] is True
@@ -1260,7 +1219,6 @@ the PyTorch manifest as ``prev`` and records ``compared_against`` +
 ``cross_backend: true`` via build_manifest's ``extra`` (the existing Jul5-vs-Jul3
 ``compared_against`` pattern, now cross-backend).
 """
-
 from __future__ import annotations
 
 import argparse
@@ -1284,16 +1242,9 @@ def _gate_to_dict(result) -> dict:
             for c in result.checks
         ],
         "speed": (
-            {
-                "name": result.speed.name,
-                "curr": result.speed.curr,
-                "prev": result.speed.prev,
-                "delta": result.speed.delta,
-                "passed": result.speed.passed,
-                "note": result.speed.note,
-            }
-            if result.speed is not None
-            else None
+            {"name": result.speed.name, "curr": result.speed.curr, "prev": result.speed.prev,
+             "delta": result.speed.delta, "passed": result.speed.passed, "note": result.speed.note}
+            if result.speed is not None else None
         ),
         "override": result.override,
         "authoritative": True,
@@ -1315,13 +1266,9 @@ def build_scored_manifest(
     """Parse scorer results, gate vs the reference manifest, return a vLLM manifest."""
     metrics = parse_run_summary(result_dir, save_name)
     vllm_manifest = build_manifest(
-        metrics=metrics,
-        model=model,
-        dataset=dataset,
-        predictions_ref=predictions_ref,
-        timing=timing,
-        repo=repo,
-        backend=backend,
+        metrics=metrics, model=model, dataset=dataset,
+        predictions_ref=predictions_ref, timing=timing,
+        repo=repo, backend=backend,
     )
     with open(reference_manifest, encoding="utf-8") as f:
         ref = yaml.safe_load(f)
@@ -1350,21 +1297,13 @@ def main() -> None:
     args = ap.parse_args()
 
     save_name = f"{os.path.basename(os.path.normpath(args.pred_dir))}_quick_match"
-    model = {
-        "id": args.model_id,
-        "weights_revision": args.weights_revision,
-        "dtype": "bfloat16",
-        "image_mode": "gundam",
-        "no_repeat_ngram_size": 35,
-        "ngram_window": 128,
-        "max_length": 32768,
-    }
+    model = {"id": args.model_id, "weights_revision": args.weights_revision, "dtype": "bfloat16",
+             "image_mode": "gundam", "no_repeat_ngram_size": 35, "ngram_window": 128, "max_length": 32768}
     dataset = {"version": args.version}
 
     if not args.skip_scorer:
         cfg = write_eval_config(
-            gt_json=args.gt_json,
-            pred_dir=args.pred_dir,
+            gt_json=args.gt_json, pred_dir=args.pred_dir,
             out_path=str(Path(args.omnidocbench_repo) / "configs" / "end2end.yaml"),
             include_cdm=True,
         )
@@ -1374,28 +1313,16 @@ def main() -> None:
             print(proc.stderr[-2000:])
 
     manifest = build_scored_manifest(
-        result_dir=args.result_dir,
-        save_name=save_name,
+        result_dir=args.result_dir, save_name=save_name,
         reference_manifest=args.reference_manifest,
-        model=model,
-        dataset=dataset,
-        timing={"backend": args.backend},
-        predictions_ref=f"local://{os.path.abspath(args.pred_dir)}",
-        repo=args.repo,
-        backend=args.backend,
+        model=model, dataset=dataset, timing={"backend": args.backend},
+        predictions_ref=f"local://{os.path.abspath(args.pred_dir)}", repo=args.repo, backend=args.backend,
     )
     out = args.out_manifest
     write_manifest(manifest, out)
-    print(
-        json.dumps(
-            {
-                "verdict": manifest["gate"]["verdict"],
-                "overall": manifest["metrics"].get("overall"),
-                "compared_against": manifest["compared_against"],
-            },
-            indent=2,
-        )
-    )
+    print(json.dumps({"verdict": manifest["gate"]["verdict"],
+                      "overall": manifest["metrics"].get("overall"),
+                      "compared_against": manifest["compared_against"]}, indent=2))
     print(f"manifest written: {out}")
 
 
@@ -1437,7 +1364,6 @@ Create `tests/test_vllm_vs_pytorch_diff.py`:
 
 ```python
 """Tests for the empty-page (EOS) analysis added to the A/B diff tool."""
-
 from __future__ import annotations
 
 import importlib.util
@@ -1458,30 +1384,26 @@ def test_empty_page_analysis_flags_vllm_only_empties(tmp_path: Path) -> None:
     mod = _load_tool()
     a = tmp_path / "vllm"
     b = tmp_path / "pytorch"
-    a.mkdir()
-    b.mkdir()
-    (a / "p1.md").write_text("full content here")  # both full
+    a.mkdir(); b.mkdir()
+    (a / "p1.md").write_text("full content here")          # both full
     (b / "p1.md").write_text("full content here")
-    (a / "p2.md").write_text("x")  # vLLM near-empty
-    (b / "p2.md").write_text("real pytorch output")  # pytorch full
-    (a / "p3.md").write_text("")  # both empty
+    (a / "p2.md").write_text("x")                           # vLLM near-empty
+    (b / "p2.md").write_text("real pytorch output")        # pytorch full
+    (a / "p3.md").write_text("")                           # both empty
     (b / "p3.md").write_text("")
 
     res = mod.empty_page_analysis(str(a), str(b), threshold=50)
-    assert res["dir_a_empty"] == 2  # p2 (1B), p3 (0B)
-    assert res["dir_b_empty"] == 1  # p3 only
+    assert res["dir_a_empty"] == 2   # p2 (1B), p3 (0B)
+    assert res["dir_b_empty"] == 1   # p3 only
     assert res["a_empty_b_not"] == ["p2"]
     assert res["a_empty_b_not_pct"] == 50.0  # 1 of 2 non-empty-b pages where a is empty
 
 
 def test_empty_page_analysis_no_empties(tmp_path: Path) -> None:
     mod = _load_tool()
-    a = tmp_path / "vllm"
-    b = tmp_path / "pytorch"
-    a.mkdir()
-    b.mkdir()
-    (a / "p1.md").write_text("content")
-    (b / "p1.md").write_text("content")
+    a = tmp_path / "vllm"; b = tmp_path / "pytorch"
+    a.mkdir(); b.mkdir()
+    (a / "p1.md").write_text("content"); (b / "p1.md").write_text("content")
     res = mod.empty_page_analysis(str(a), str(b))
     assert res["dir_a_empty"] == 0
     assert res["a_empty_b_not"] == []

@@ -1,14 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Source centralized environment (pip mirror, HF endpoint, etc.)
-if [ -f /workspace/scripts/env.sh ]; then
-  source /workspace/scripts/env.sh
-fi
-
 # --- Configurable ---
 VLLM_COMMIT="${VLLM_COMMIT:-321fa2d6d1644629ac39d173f6393f37e14bf7b4}"
-VENV_PATH="${VENV_PATH:-${UNLIMITED_OCR_VLLM_VENV:-/root/venvs/unlimited-ocr-vllm}}"
+VENV_PATH="${VENV_PATH:-./vllm-venv}"
 # -------------------
 
 # --- FIXME guard ---
@@ -84,9 +79,9 @@ python -m pip install "vllm==${VLLM_VERSION}" \
     --extra-index-url "https://wheels.vllm.ai/rocm/${VLLM_COMMIT}/${VLLM_ROCM_VARIANT}"
 
 echo ""
-echo "=== Pinning ROCm triton (must NOT be replaced by upstream triton) ==="
-python -m pip install triton --extra-index-url "https://wheels.vllm.ai/rocm/${VLLM_COMMIT}/${VLLM_ROCM_VARIANT}"
-python -c "import triton; print(f'triton OK: {triton.__version__}')"
+echo "=== Pinning triton-rocm (must NOT be replaced by upstream triton) ==="
+python -m pip install "triton-rocm==3.6.0"
+python -c "import triton; print(f'triton-rocm OK: {triton.__version__}')"
 
 echo ""
 echo "=== Installing remaining runtime deps ==="

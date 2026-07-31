@@ -26,7 +26,6 @@ Some custom models (e.g., `baidu/Unlimited-OCR`) store `text_config` as a dict. 
 self.hf_text_config = get_hf_text_config(self.hf_config)
 if isinstance(self.hf_text_config, dict):
     from types import SimpleNamespace
-
     self.hf_text_config = SimpleNamespace(**self.hf_text_config)
 ```
 

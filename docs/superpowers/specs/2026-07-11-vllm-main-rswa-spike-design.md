@@ -92,8 +92,8 @@ Set `_ring_window` ≥ `max_tokens` (e.g. 8192). The ring never evicts → decod
 
 ```python
 # infer() reads _orig_sw = config.sliding_window_size or config.sliding_window
-model.config.sliding_window = 8192  # was 128 → ring never wraps → full attention
-out = model.infer(...)  # everything else unchanged
+model.config.sliding_window = 8192   # was 128 → ring never wraps → full attention
+out = model.infer(...)               # everything else unchanged
 ```
 
 **Why this is faithful:** the model is trained with R-SWA, so running it under full attention is out-of-distribution — and vLLM 0.20.2rc1 runs it under the *same* out-of-distribution full attention. So ablated-PyTorch's attention regime ≡ vLLM's. We change only the mask; bf16 + eager MoE are unchanged. If ablated-PyTorch reproduces vLLM's EOS, the attention regime is sufficient to explain it.

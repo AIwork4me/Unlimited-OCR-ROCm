@@ -59,7 +59,6 @@ Create `tests/rswa_spike/__init__.py` (empty) and `tests/rswa_spike/test_pages.p
 ```python
 import sys
 from pathlib import Path
-
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "rswa_spike"))
 
 from pages import EOS_PAGES, control_pages, resolve_image  # noqa: E402
@@ -90,7 +89,6 @@ Create `scripts/rswa_spike/__init__.py` (empty) and `scripts/rswa_spike/pages.py
 
 ```python
 """Page-id sets + image resolver for the R-SWA spike (Phase 0 / Phase 2)."""
-
 from __future__ import annotations
 from pathlib import Path
 
@@ -158,7 +156,6 @@ Per page, runs Unlimited-OCR infer() under:
 Captures first-token argmax/top-5 + generated length/head via a generate() patch.
 Run: /root/vllm-venv/bin/python scripts/rswa_spike/phase0_ablation.py --smoke|--full
 """
-
 from __future__ import annotations
 import argparse, sys, time
 from pathlib import Path
@@ -167,8 +164,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pages import EOS_PAGES, control_pages, resolve_image  # noqa: E402
 
 MODEL = "/root/models/Unlimited-OCR"
-OUT = Path("/root/ocr-eval/rswa_spike")
-OUT.mkdir(parents=True, exist_ok=True)
+OUT = Path("/root/ocr-eval/rswa_spike"); OUT.mkdir(parents=True, exist_ok=True)
 PROMPT = "<image>document parsing."
 MAXLEN = 4096
 TOPK = 5
@@ -179,9 +175,9 @@ STOP = "<｜end▁of▁sentence｜>"
 def load():
     import torch
     from transformers import AutoModel, AutoTokenizer
-
     tok = AutoTokenizer.from_pretrained(MODEL, trust_remote_code=True)
-    m = AutoModel.from_pretrained(MODEL, trust_remote_code=True, use_safetensors=True, torch_dtype=torch.bfloat16)
+    m = AutoModel.from_pretrained(MODEL, trust_remote_code=True,
+                                  use_safetensors=True, torch_dtype=torch.bfloat16)
     return m.eval().to("cuda"), tok
 
 
@@ -207,50 +203,36 @@ def capture(m):
 
 def _topk(cap, tok):
     import torch
-
     if not cap.get("scores"):
         return None
     probs = torch.softmax(cap["scores"][0][0].float(), dim=-1)
     t = torch.topk(probs, TOPK)
-    return [{"id": int(i), "tok": tok.decode([int(i)]), "p": float(v)} for i, v in zip(t.indices, t.values)]
+    return [{"id": int(i), "tok": tok.decode([int(i)]), "p": float(v)}
+            for i, v in zip(t.indices, t.values)]
 
 
 def run_one(m, tok, cap, img, sw):
     """Run infer() with config.sliding_window=sw; return len/head/first/topk."""
-    m.config.sliding_window = sw  # infer() reads this into config._ring_window
+    m.config.sliding_window = sw            # infer() reads this into config._ring_window
     cap.clear()
     t0 = time.time()
     try:
-        m.infer(
-            tok,
-            prompt=PROMPT,
-            image_file=str(img),
-            base_size=1024,
-            image_size=640,
-            crop_mode=True,
-            max_length=MAXLEN,
-            no_repeat_ngram_size=35,
-            ngram_window=128,
-            save_results=False,
-        )
+        m.infer(tok, prompt=PROMPT, image_file=str(img), base_size=1024,
+                image_size=640, crop_mode=True, max_length=MAXLEN,
+                no_repeat_ngram_size=35, ngram_window=128, save_results=False)
     finally:
-        m.config.sliding_window = 128  # restore default
+        m.config.sliding_window = 128        # restore default
     seq, plen = cap.get("seq"), cap.get("plen")
     if seq is None or plen is None:
         return {"error": "no-capture", "elapsed": time.time() - t0}
     gen = seq[0, plen:]
     txt = tok.decode(gen, skip_special_tokens=False)
     if txt.endswith(STOP):
-        txt = txt[: -len(STOP)]
+        txt = txt[:-len(STOP)]
     ft = int(gen[0]) if len(gen) else -1
-    return {
-        "len": len(txt),
-        "head": txt[:200],
-        "first": tok.decode([ft]) if ft >= 0 else "",
-        "first_id": ft,
-        "topk": _topk(cap, tok),
-        "elapsed": time.time() - t0,
-    }
+    return {"len": len(txt), "head": txt[:200],
+            "first": tok.decode([ft]) if ft >= 0 else "", "first_id": ft,
+            "topk": _topk(cap, tok), "elapsed": time.time() - t0}
 
 
 def classify(base: dict, abl: dict) -> str:
@@ -258,27 +240,23 @@ def classify(base: dict, abl: dict) -> str:
     a_eos = abl["len"] < 50
     a_generic = abl["len"] >= 50 and any(g in abl["head"].lower() for g in GENERIC)
     if a_eos or a_generic:
-        return "CAUSAL"  # ablated reproduces vLLM failure -> R-SWA is the cause
+        return "CAUSAL"          # ablated reproduces vLLM failure -> R-SWA is the cause
     if abl["len"] >= 200:
-        return "NOT_CAUSAL"  # ablated still fine -> R-SWA not the cause
-    return "PARTIAL"  # degraded but not collapsed
+        return "NOT_CAUSAL"      # ablated still fine -> R-SWA not the cause
+    return "PARTIAL"             # degraded but not collapsed
 
 
 def smoke(m, tok, cap):
     pages = control_pages(1)
     if not pages:
-        print("SMOKE FAIL: no control pages")
-        return 1
+        print("SMOKE FAIL: no control pages"); return 1
     img = resolve_image(pages[0])
     if img is None:
-        print(f"SMOKE FAIL: no image for {pages[0]}")
-        return 1
+        print(f"SMOKE FAIL: no image for {pages[0]}"); return 1
     b = run_one(m, tok, cap, img, 128)
     ok = b.get("len", 0) >= 200
-    print(
-        f"SMOKE {'PASS' if ok else 'FAIL'}: control={pages[0]} baseline_len={b.get('len')} "
-        f"first={b.get('first')!r} head={b.get('head', '')[:80]!r}"
-    )
+    print(f"SMOKE {'PASS' if ok else 'FAIL'}: control={pages[0]} baseline_len={b.get('len')} "
+          f"first={b.get('first')!r} head={b.get('head','')[:80]!r}")
     return 0 if ok else 1
 
 
@@ -356,7 +334,6 @@ Create `tests/rswa_spike/test_verdict.py`:
 ```python
 import sys
 from pathlib import Path
-
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "rswa_spike"))
 
 from phase0_ablation import classify  # noqa: E402
@@ -367,15 +344,18 @@ def test_causal_when_ablated_empty():
 
 
 def test_causal_when_ablated_generic():
-    assert classify({"len": 500, "head": ""}, {"len": 120, "head": "The image contains a single line"}) == "CAUSAL"
+    assert classify({"len": 500, "head": ""},
+                    {"len": 120, "head": "The image contains a single line"}) == "CAUSAL"
 
 
 def test_not_causal_when_ablated_real_ocr():
-    assert classify({"len": 500, "head": ""}, {"len": 500, "head": "CAMBRIDGE"}) == "NOT_CAUSAL"
+    assert classify({"len": 500, "head": ""},
+                    {"len": 500, "head": "CAMBRIDGE"}) == "NOT_CAUSAL"
 
 
 def test_partial_when_ablated_short_nongeneric():
-    assert classify({"len": 500, "head": ""}, {"len": 80, "head": "CAMBRIDGE"}) == "PARTIAL"
+    assert classify({"len": 500, "head": ""},
+                    {"len": 80, "head": "CAMBRIDGE"}) == "PARTIAL"
 ```
 
 - [ ] **Step 2: Run tests to verify they pass (classify already exists from Task 1)**
@@ -391,23 +371,20 @@ In `scripts/rswa_spike/phase0_ablation.py`, replace the `raise SystemExit("--ful
 def full(m, tok, cap):
     import json
     from collections import Counter
-
     rows = []
     for pid in EOS_PAGES:
         img = resolve_image(pid)
         if img is None:
-            print(f"[SKIP] {pid}: no image")
-            continue
+            print(f"[SKIP] {pid}: no image"); continue
         b = run_one(m, tok, cap, img, 128)
         a = run_one(m, tok, cap, img, 8192)
         v = classify(b, a)
         rows.append({"page": pid, "baseline": b, "ablated": a, "verdict": v})
-        print(
-            f"[eos] {pid}: base_len={b.get('len')} abl_len={a.get('len')} "
-            f"base_first={b.get('first')!r} abl_first={a.get('first')!r} -> {v}"
-        )
+        print(f"[eos] {pid}: base_len={b.get('len')} abl_len={a.get('len')} "
+              f"base_first={b.get('first')!r} abl_first={a.get('first')!r} -> {v}")
 
-    ctrl = [{"page": p, "ablated": run_one(m, tok, cap, resolve_image(p), 8192)} for p in control_pages(3)]
+    ctrl = [{"page": p, "ablated": run_one(m, tok, cap, resolve_image(p), 8192)}
+            for p in control_pages(3)]
     ctrl_ok = all(c["ablated"].get("len", 0) >= 200 for c in ctrl)
     cnt = Counter(r["verdict"] for r in rows)
     if not ctrl_ok:
@@ -419,14 +396,9 @@ def full(m, tok, cap):
     else:
         verdict, msg = "R_SWA_PARTIAL", "-> Phase 1 with realistic expectations"
 
-    (OUT / "phase0_results.json").write_text(
-        json.dumps(
-            {"verdict": verdict, "msg": msg, "counts": dict(cnt), "ctrl_ok": ctrl_ok, "eos": rows, "controls": ctrl},
-            ensure_ascii=False,
-            indent=2,
-        ),
-        encoding="utf-8",
-    )
+    (OUT / "phase0_results.json").write_text(json.dumps(
+        {"verdict": verdict, "msg": msg, "counts": dict(cnt), "ctrl_ok": ctrl_ok,
+         "eos": rows, "controls": ctrl}, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"\nVERDICT: {verdict}  ({msg})  counts={dict(cnt)} ctrl_ok={ctrl_ok}")
     return 0
 ```
@@ -625,13 +597,11 @@ R-SWA is engaged two ways:
     this, gpu_model_runner skips R-SWA (model_config.rswa_window is None).
 Run: /root/vllm-main-venv/bin/python scripts/rswa_spike/launcher.py  (as a BACKGROUND task)
 """
-
 import os
-
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("HIP_VISIBLE_DEVICES", "0")
 os.environ.setdefault("VLLM_LOGGING_LEVEL", "INFO")
-os.environ.setdefault("VLLM_ATTENTION_BACKEND", "TRITON")  # R-SWA Triton decode mask
+os.environ.setdefault("VLLM_ATTENTION_BACKEND", "TRITON")   # R-SWA Triton decode mask
 
 if __name__ == "__main__":
     import uvloop
@@ -640,31 +610,21 @@ if __name__ == "__main__":
     from vllm.entrypoints.openai.api_server import run_server
 
     parser = make_arg_parser(FlexibleArgumentParser())
-    args = parser.parse_args(
-        [
-            "/root/models/Unlimited-OCR",
-            "--trust-remote-code",
-            "--logits-processors",
-            "vllm.model_executor.models.unlimited_ocr:NGramPerReqLogitsProcessor",
-            "--no-enable-prefix-caching",
-            "--mm-processor-cache-gb",
-            "0",
-            "--override-config",
-            '{"rswa_window": 128}',  # CRITICAL: config.json has rswa_window=null
-            "--gpu-memory-utilization",
-            "0.90",
-            "--max-model-len",
-            "32768",
-            "--port",
-            "10000",
-            "--host",
-            "0.0.0.0",
-            "--enforce-eager",  # safer with custom R-SWA masks
-            "--chat-template",
-            "/workspace/chat_template.jinja",
-            "--trust-request-chat-template",
-        ]
-    )
+    args = parser.parse_args([
+        "/root/models/Unlimited-OCR",
+        "--trust-remote-code",
+        "--logits-processors", "vllm.model_executor.models.unlimited_ocr:NGramPerReqLogitsProcessor",
+        "--no-enable-prefix-caching",
+        "--mm-processor-cache-gb", "0",
+        "--override-config", '{"rswa_window": 128}',   # CRITICAL: config.json has rswa_window=null
+        "--gpu-memory-utilization", "0.90",
+        "--max-model-len", "32768",
+        "--port", "10000",
+        "--host", "0.0.0.0",
+        "--enforce-eager",                              # safer with custom R-SWA masks
+        "--chat-template", "/workspace/chat_template.jinja",
+        "--trust-request-chat-template",
+    ])
     if getattr(args, "model_tag", None) is not None:
         args.model = args.model_tag
     validate_parsed_serve_args(args)
@@ -724,7 +684,6 @@ Create `scripts/rswa_spike/phase2_eos_test.py`:
 Success = EOS rate ~0% on the 15 EOS pages + controls clean + outputs on-script.
 Run: <venv>/python scripts/rswa_spike/phase2_eos_test.py --smoke|--full
 """
-
 from __future__ import annotations
 import argparse, base64, json, sys, time
 from pathlib import Path
@@ -736,14 +695,11 @@ import requests
 
 BASE = "http://localhost:10000"
 MODEL = "/root/models/Unlimited-OCR"
-TMPL = (
-    "{% for m in messages %}{% for c in m['content'] %}{% if c['type'] in "
-    "('image','image_url') %}<image>{% endif %}{% endfor %}{% for c in "
-    "m['content'] %}{% if c['type']=='text' %}{{ c['text'] }}{% endif %}"
-    "{% endfor %}{% endfor %}"
-)
-OUT = Path("/root/ocr-eval/rswa_spike")
-OUT.mkdir(parents=True, exist_ok=True)
+TMPL = ("{% for m in messages %}{% for c in m['content'] %}{% if c['type'] in "
+        "('image','image_url') %}<image>{% endif %}{% endfor %}{% for c in "
+        "m['content'] %}{% if c['type']=='text' %}{{ c['text'] }}{% endif %}"
+        "{% endfor %}{% endfor %}")
+OUT = Path("/root/ocr-eval/rswa_spike"); OUT.mkdir(parents=True, exist_ok=True)
 GENERIC = ("image contains", "solid horizontal", "empty string", "the image")
 
 
@@ -754,20 +710,11 @@ def call(page_id: str) -> dict:
     b64 = base64.b64encode(img.read_bytes()).decode()
     payload = {
         "model": MODEL,
-        "messages": [
-            {
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": "document parsing."},
-                    {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{b64}"}},
-                ],
-            }
-        ],
-        "temperature": 0.0,
-        "max_tokens": 8192,
-        "skip_special_tokens": False,
-        "vllm_xargs": {"ngram_size": 35, "window_size": 128},
-        "chat_template": TMPL,
+        "messages": [{"role": "user", "content": [
+            {"type": "text", "text": "document parsing."},
+            {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{b64}"}}]}],
+        "temperature": 0.0, "max_tokens": 8192, "skip_special_tokens": False,
+        "vllm_xargs": {"ngram_size": 35, "window_size": 128}, "chat_template": TMPL,
     }
     t0 = time.time()
     r = requests.post(f"{BASE}/v1/chat/completions", json=payload, timeout=1800)
@@ -778,14 +725,9 @@ def call(page_id: str) -> dict:
     ch = d["choices"][0]
     txt = ch["message"]["content"]
     usage = d.get("usage", {})
-    return {
-        "page": page_id,
-        "len": len(txt),
-        "head": txt[:200],
-        "finish": ch.get("finish_reason"),
-        "gen_tokens": usage.get("completion_tokens"),
-        "elapsed": dt,
-    }
+    return {"page": page_id, "len": len(txt), "head": txt[:200],
+            "finish": ch.get("finish_reason"),
+            "gen_tokens": usage.get("completion_tokens"), "elapsed": dt}
 
 
 def is_eos(rec: dict) -> bool:
@@ -805,45 +747,28 @@ def main():
         pid = control_pages(1)[0]
         rec = call(pid)
         ok = rec.get("len", 0) >= 200 and not is_eos(rec)
-        print(
-            f"SMOKE {'PASS' if ok else 'FAIL'}: {pid} len={rec.get('len')} "
-            f"gen={rec.get('gen_tokens')} head={rec.get('head', '')[:80]!r}"
-        )
+        print(f"SMOKE {'PASS' if ok else 'FAIL'}: {pid} len={rec.get('len')} "
+              f"gen={rec.get('gen_tokens')} head={rec.get('head','')[:80]!r}")
         return 0 if ok else 1
 
     eos_recs, ctrl_recs = [], []
     for pid in EOS_PAGES:
-        rec = call(pid)
-        eos_recs.append(rec)
-        print(
-            f"[eos] {pid}: len={rec.get('len')} gen={rec.get('gen_tokens')} "
-            f"finish={rec.get('finish')} eos={is_eos(rec)}"
-        )
+        rec = call(pid); eos_recs.append(rec)
+        print(f"[eos] {pid}: len={rec.get('len')} gen={rec.get('gen_tokens')} "
+              f"finish={rec.get('finish')} eos={is_eos(rec)}")
     for pid in control_pages(3):
-        rec = call(pid)
-        ctrl_recs.append(rec)
+        rec = call(pid); ctrl_recs.append(rec)
         print(f"[ctrl] {pid}: len={rec.get('len')} eos={is_eos(rec)}")
 
     eos_rate = sum(is_eos(r) for r in eos_recs) / len(eos_recs)
     ctrl_clean = all(not is_eos(r) for r in ctrl_recs)
     on_script = all(not is_eos(r) for r in eos_recs)  # no EOS, no generic description
-    confirmed = eos_rate == 0.0 and ctrl_clean and on_script
+    confirmed = (eos_rate == 0.0 and ctrl_clean and on_script)
     verdict = "R_SWA_CONFIRMED" if confirmed else ("R_SWA_INSUFFICIENT" if eos_rate > 0 else "AMBIGUOUS")
 
-    (OUT / "phase2_results.json").write_text(
-        json.dumps(
-            {
-                "verdict": verdict,
-                "eos_rate": eos_rate,
-                "ctrl_clean": ctrl_clean,
-                "eos": eos_recs,
-                "controls": ctrl_recs,
-            },
-            ensure_ascii=False,
-            indent=2,
-        ),
-        encoding="utf-8",
-    )
+    (OUT / "phase2_results.json").write_text(json.dumps(
+        {"verdict": verdict, "eos_rate": eos_rate, "ctrl_clean": ctrl_clean,
+         "eos": eos_recs, "controls": ctrl_recs}, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"\nVERDICT: {verdict}  eos_rate={eos_rate:.0%} ctrl_clean={ctrl_clean}")
     return 0
 

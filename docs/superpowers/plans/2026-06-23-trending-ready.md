@@ -56,9 +56,7 @@ def detect_rocm() -> bool:
         try:
             result = subprocess.run(
                 ["rocm-smi", "--showproductname"],
-                capture_output=True,
-                text=True,
-                timeout=10,
+                capture_output=True, text=True, timeout=10,
             )
             if result.returncode == 0 and result.stdout.strip():
                 return True
@@ -67,7 +65,6 @@ def detect_rocm() -> bool:
 
     try:
         import torch
-
         if torch.cuda.is_available():
             if hasattr(torch.version, "hip") and torch.version.hip is not None:
                 return True
@@ -92,7 +89,6 @@ def gpu_info() -> dict[str, object]:
     assert_rocm()
     try:
         import torch
-
         count: int = torch.cuda.device_count()
         name: str = torch.cuda.get_device_name(0) if count > 0 else "unknown"
         hip_ver: str = getattr(torch.version, "hip", "unknown")
@@ -120,7 +116,6 @@ def device_count() -> int:
     """Return the number of AMD GPUs available via PyTorch."""
     try:
         import torch
-
         if torch.cuda.is_available():
             return torch.cuda.device_count()
     except ImportError:
@@ -189,7 +184,6 @@ def _get_ngram_processor_str() -> str:
         from sglang.srt.sampling.custom_logit_processor import (
             DeepseekOCRNoRepeatNGramLogitProcessor,
         )
-
         _NGRAM_PROCESSOR_STR = DeepseekOCRNoRepeatNGramLogitProcessor.to_str()
     return _NGRAM_PROCESSOR_STR
 
@@ -218,7 +212,7 @@ def _collect_stream(response, output_file: Optional[str]) -> dict[str, object]:
             line = raw_line.decode("utf-8") if isinstance(raw_line, bytes) else raw_line
             if not line.startswith("data:"):
                 continue
-            data = line[len("data:") :].strip()
+            data = line[len("data:"):].strip()
             if data == "[DONE]":
                 break
             try:
@@ -326,15 +320,8 @@ def run_concurrent(
         futures: dict[Any, str] = {}
         for i, (image_path, output_file) in enumerate(jobs):
             future = executor.submit(
-                infer_one,
-                image_path,
-                output_file,
-                prompt,
-                image_mode,
-                ngram_window,
-                host,
-                port,
-                i + 1,
+                infer_one, image_path, output_file, prompt, image_mode,
+                ngram_window, host, port, i + 1,
             )
             futures[future] = image_path
 
@@ -452,30 +439,18 @@ def start_server(
     env["HIP_VISIBLE_DEVICES"] = gpu_ids
 
     cmd = [
-        sys.executable,
-        "-m",
-        "sglang.launch_server",
-        "--model",
-        model_dir,
-        "--served-model-name",
-        served_model_name,
-        "--attention-backend",
-        DEFAULT_ATTENTION_BACKEND,
-        "--page-size",
-        str(page_size),
-        "--mem-fraction-static",
-        str(mem_fraction_static),
-        "--context-length",
-        str(context_length),
-        "--schedule-conservativeness",
-        str(schedule_conservativeness),
-        "--chunked-prefill-size",
-        str(chunked_prefill_size),
+        sys.executable, "-m", "sglang.launch_server",
+        "--model", model_dir,
+        "--served-model-name", served_model_name,
+        "--attention-backend", DEFAULT_ATTENTION_BACKEND,
+        "--page-size", str(page_size),
+        "--mem-fraction-static", str(mem_fraction_static),
+        "--context-length", str(context_length),
+        "--schedule-conservativeness", str(schedule_conservativeness),
+        "--chunked-prefill-size", str(chunked_prefill_size),
         "--enable-custom-logit-processor",
-        "--host",
-        host,
-        "--port",
-        str(port),
+        "--host", host,
+        "--port", str(port),
     ]
 
     if enable_torch_compile:
@@ -484,7 +459,10 @@ def start_server(
     if skip_warmup:
         cmd.append("--skip-server-warmup")
 
-    print(f"[INFO] Starting SGLang server (backend={DEFAULT_ATTENTION_BACKEND}, gpu={gpu_ids}, port={port})...")
+    print(
+        f"[INFO] Starting SGLang server "
+        f"(backend={DEFAULT_ATTENTION_BACKEND}, gpu={gpu_ids}, port={port})..."
+    )
 
     log_file = open(server_log, "w", encoding="utf-8")
     process = subprocess.Popen(cmd, env=env, stdout=log_file, stderr=subprocess.STDOUT)
@@ -495,7 +473,10 @@ def start_server(
     while elapsed < SERVER_START_TIMEOUT:
         if process.poll() is not None:
             log_file.flush()
-            raise RuntimeError(f"SGLang server exited early (rc={process.returncode}). Check {server_log}")
+            raise RuntimeError(
+                f"SGLang server exited early (rc={process.returncode}). "
+                f"Check {server_log}"
+            )
         if server_ready(server_url):
             print(f"[INFO] Server ready in {elapsed:.0f}s")
             return process
@@ -604,7 +585,6 @@ def build_jobs(image_dir: str, pdf: str, output_dir: str, pdf_dpi: int = 300) ->
 def run(args: argparse.Namespace) -> None:
     if args.quiet:
         import logging
-
         logging.getLogger().setLevel(logging.WARNING)
 
     assert_rocm()
@@ -668,26 +648,23 @@ def parse_args() -> argparse.Namespace:
 
     parser.add_argument("--output-dir", default="./outputs", help="Directory for Markdown results")
 
-    parser.add_argument("--model-dir", default="baidu/Unlimited-OCR", help="HuggingFace model ID or local path")
-    parser.add_argument(
-        "--image-mode", choices=("gundam", "base"), default="gundam", help="Gundam: cropped 640px; Base: full 1024px"
-    )
+    parser.add_argument("--model-dir", default="baidu/Unlimited-OCR",
+                        help="HuggingFace model ID or local path")
+    parser.add_argument("--image-mode", choices=("gundam", "base"), default="gundam",
+                        help="Gundam: cropped 640px; Base: full 1024px")
 
     parser.add_argument("--gpu", default="0", help="AMD GPU device IDs, e.g. '0' or '0,1'")
 
     parser.add_argument("--concurrency", type=int, default=8, help="Number of concurrent OCR requests")
-    parser.add_argument("--ngram-window", type=int, default=DEFAULT_NGRAM_WINDOW, help="N-gram repetition window size")
+    parser.add_argument("--ngram-window", type=int, default=DEFAULT_NGRAM_WINDOW,
+                        help="N-gram repetition window size")
 
     parser.add_argument("--prompt", default="document parsing.", help="OCR prompt template")
     parser.add_argument("--pdf-dpi", type=int, default=300, help="DPI for PDF → image conversion")
 
     parser.add_argument("--server-log", default="./log/sglang_server.log", help="SGLang server log file")
-    parser.add_argument(
-        "--page-size", type=int, default=16, help="SGLang KV cache page size (16=balanced, 1=low latency)"
-    )
-    parser.add_argument(
-        "--torch-compile", action="store_true", help="Enable torch.compile (+5-15% throughput, slower startup)"
-    )
+    parser.add_argument("--page-size", type=int, default=16, help="SGLang KV cache page size (16=balanced, 1=low latency)")
+    parser.add_argument("--torch-compile", action="store_true", help="Enable torch.compile (+5-15% throughput, slower startup)")
     parser.add_argument("--no-warmup", action="store_true", help="Skip server warmup (faster startup, lower peak perf)")
     parser.add_argument("--mem-fraction", type=float, default=0.8, help="GPU memory fraction for KV cache")
 
@@ -737,7 +714,6 @@ def pdf_to_images(pdf_path: str, dpi: int = 300) -> List[str]:
 def page_count(pdf_path: str) -> int:
     """Return the number of pages in *pdf_path* without converting."""
     import fitz
-
     doc = fitz.open(pdf_path)
     count = len(doc)
     doc.close()
@@ -869,9 +845,7 @@ def get_vram_mb() -> int:
     try:
         result = subprocess.run(
             ["rocm-smi", "--showmeminfo", "vram", "--json"],
-            capture_output=True,
-            text=True,
-            timeout=10,
+            capture_output=True, text=True, timeout=10,
         )
         if result.returncode == 0:
             data = json.loads(result.stdout)
@@ -900,9 +874,9 @@ def main():
     results = []
 
     for num_pages in page_sizes:
-        print(f"\n{'=' * 60}")
+        print(f"\n{'='*60}")
         print(f"Benchmarking {num_pages} pages...")
-        print(f"{'=' * 60}")
+        print(f"{'='*60}")
 
         # Start server
         process = start_server(
@@ -914,7 +888,6 @@ def main():
         )
         try:
             import time as _t
-
             _t.sleep(5)  # Brief warmup
 
             # Convert subset of pages to images
@@ -924,15 +897,13 @@ def main():
 
             # Run OCR one by one for accurate per-page measurement
             from rocm_ocr.infer import infer_one
-
             total_tokens = 0
             total_time = 0.0
 
             for i, img in enumerate(images):
-                out_file = os.path.join(OUTPUT_DIR, f"page_{i + 1:04d}.md")
+                out_file = os.path.join(OUTPUT_DIR, f"page_{i+1:04d}.md")
                 result = infer_one(
-                    img,
-                    out_file,
+                    img, out_file,
                     prompt="document parsing.",
                     image_mode="gundam",
                     ngram_window=128,
@@ -945,20 +916,16 @@ def main():
             vram_peak = get_vram_mb()
             tok_per_sec = total_tokens / total_time if total_time > 0 else 0
 
-            print(
-                f"  {num_pages}p: {total_tokens} tokens, {total_time:.1f}s decode, "
-                f"{tok_per_sec:.0f} tok/s, VRAM: {vram_peak} MB"
-            )
+            print(f"  {num_pages}p: {total_tokens} tokens, {total_time:.1f}s decode, "
+                  f"{tok_per_sec:.0f} tok/s, VRAM: {vram_peak} MB")
 
-            results.append(
-                {
-                    "pages": num_pages,
-                    "total_tokens": total_tokens,
-                    "decode_time_s": round(total_time, 1),
-                    "tok_per_s": round(tok_per_sec, 0),
-                    "vram_mb": vram_peak,
-                }
-            )
+            results.append({
+                "pages": num_pages,
+                "total_tokens": total_tokens,
+                "decode_time_s": round(total_time, 1),
+                "tok_per_s": round(tok_per_sec, 0),
+                "vram_mb": vram_peak,
+            })
         finally:
             stop_server(process)
 
@@ -1046,7 +1013,6 @@ def main():
 
     try:
         import time as _t
-
         _t.sleep(5)
 
         for config in DOC_CONFIGS:
@@ -1059,17 +1025,16 @@ def main():
                 print(f"SKIP {name}: {pdf_path} not found")
                 continue
 
-            print(f"\n{'=' * 60}")
+            print(f"\n{'='*60}")
             print(f"Benchmark: {name} (DPI={dpi}, mode={mode})")
-            print(f"{'=' * 60}")
+            print(f"{'='*60}")
 
             images = pdf_to_images(pdf_path, dpi=dpi)
             page1 = images[0]
 
             out_file = os.path.join(OUTPUT_DIR, f"{name}.md")
             result = infer_one(
-                page1,
-                out_file,
+                page1, out_file,
                 prompt="document parsing.",
                 image_mode=mode,
                 ngram_window=128,
@@ -1080,22 +1045,18 @@ def main():
             output_size = os.path.getsize(out_file) if os.path.exists(out_file) else 0
             tok_per_sec = result["tokens"] / result["decode_time"] if result["decode_time"] > 0 else 0
 
-            print(
-                f"  {name}: {result['tokens']} tokens, {result['decode_time']:.1f}s, "
-                f"{tok_per_sec:.0f} tok/s, output: {output_size / 1024:.1f} KB"
-            )
+            print(f"  {name}: {result['tokens']} tokens, {result['decode_time']:.1f}s, "
+                  f"{tok_per_sec:.0f} tok/s, output: {output_size / 1024:.1f} KB")
 
-            results.append(
-                {
-                    "doc_type": name,
-                    "dpi": dpi,
-                    "image_mode": mode,
-                    "tokens": result["tokens"],
-                    "decode_time_s": round(result["decode_time"], 1),
-                    "tok_per_s": round(tok_per_sec, 0),
-                    "output_kb": round(output_size / 1024, 1),
-                }
-            )
+            results.append({
+                "doc_type": name,
+                "dpi": dpi,
+                "image_mode": mode,
+                "tokens": result["tokens"],
+                "decode_time_s": round(result["decode_time"], 1),
+                "tok_per_s": round(tok_per_sec, 0),
+                "output_kb": round(output_size / 1024, 1),
+            })
     finally:
         stop_server(process)
 
@@ -1835,15 +1796,13 @@ def run_ocr(file, dpi: int, image_mode: str) -> tuple[str, str]:
     # Build request
     payload = {
         "model": "Unlimited-OCR",
-        "messages": [
-            {
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": DEFAULT_PROMPT},
-                    {"type": "image_url", "image_url": {"url": f"data:{mime_type};base64,{img_data}"}},
-                ],
-            }
-        ],
+        "messages": [{
+            "role": "user",
+            "content": [
+                {"type": "text", "text": DEFAULT_PROMPT},
+                {"type": "image_url", "image_url": {"url": f"data:{mime_type};base64,{img_data}"}},
+            ]
+        }],
         "temperature": 0,
         "skip_special_tokens": False,
         "stream": True,
@@ -1865,7 +1824,7 @@ def run_ocr(file, dpi: int, image_mode: str) -> tuple[str, str]:
         for line in resp.iter_lines(decode_unicode=True):
             if not line or not line.startswith("data:"):
                 continue
-            data = line[len("data:") :].strip()
+            data = line[len("data:"):].strip()
             if data == "[DONE]":
                 break
             try:
@@ -1910,10 +1869,7 @@ def build_demo():
                     file_types=[".pdf", ".png", ".jpg", ".jpeg", ".webp", ".bmp"],
                 )
                 dpi_slider = gr.Slider(
-                    minimum=100,
-                    maximum=300,
-                    value=150,
-                    step=50,
+                    minimum=100, maximum=300, value=150, step=50,
                     label="DPI (150 recommended — same quality as 300, faster)",
                 )
                 mode_radio = gr.Radio(

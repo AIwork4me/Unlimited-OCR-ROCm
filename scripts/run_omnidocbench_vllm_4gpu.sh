@@ -7,13 +7,10 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
-OMNIDIR="${OMNIDOCBENCH_DIR:-/root/datasets/OmniDocBench_data}"
-RUN_ID="${RUN_ID:-$(date +%Y%m%d-%H%M%S)}"
-OUTPUT_DIR="${OUTPUT_DIR:-/workspace/results/unlimited-ocr/${RUN_ID}}"
-LOGS_DIR="${LOGS_DIR:-/workspace/logs/unlimited-ocr/${RUN_ID}}"
+OMNIDIR="${OMNIDOCBENCH_DIR:-/workspace/OmniDocBench_data}"
+OUTPUT_DIR="${OUTPUT_DIR:-/root/ocr-eval/predictions/vllm-v1.6-$(date +%Y%m%d-%H%M%S)}"
 NUM_GPUS="${NUM_GPUS:-4}"
-PY="${UNLIMITED_OCR_VLLM_VENV:-/root/venvs/unlimited-ocr-vllm}/bin/python"
-mkdir -p "$OUTPUT_DIR" "$LOGS_DIR"
+PY="/root/vllm-venv/bin/python"
 SERVER_PIDS=()
 CLIENT_PIDS=()
 
@@ -48,7 +45,7 @@ for GPU_ID in $(seq 0 $((NUM_GPUS - 1))); do
   PORT=$((10000 + GPU_ID))
   echo "[GPU $GPU_ID] Starting vLLM server on port $PORT..."
   HIP_VISIBLE_DEVICES="$GPU_ID" VLLM_PORT="$PORT" \
-    setsid "$PY" "$REPO_DIR/scripts/vllm_server.py" > "${LOGS_DIR}/server_gpu${GPU_ID}.log" 2>&1 &
+    setsid "$PY" "$REPO_DIR/scripts/vllm_server.py" > "/root/ocr-eval/server_gpu${GPU_ID}.log" 2>&1 &
   SERVER_PIDS+=($!)
   sleep 8  # stagger launches
 done
@@ -76,7 +73,7 @@ for GPU_ID in $(seq 0 $((NUM_GPUS - 1))); do
     --omnidocbench-dir "$OMNIDIR" \
     --output-dir "$OUTPUT_DIR" \
     --base-url "http://127.0.0.1:$PORT" \
-    --shard "$GPU_ID" --num-shards "$NUM_GPUS" > "${LOGS_DIR}/shard_gpu${GPU_ID}.log" 2>&1 &
+    --shard "$GPU_ID" --num-shards "$NUM_GPUS" > "/root/ocr-eval/shard_gpu${GPU_ID}.log" 2>&1 &
   CLIENT_PIDS+=($!)
 done
 
