@@ -47,8 +47,8 @@
         "overall": 92.451,
         "text_edit_dist": 0.087,
         "formula_cdm_percent": 95.831,
-        "table_tides_percent": 90.221,
-        "table_tides_structure_only_percent": 93.38,
+        "table_teds_percent": 90.221,
+        "table_teds_structure_only_percent": 93.38,
         "reading_order_edit_dist": 0.1435,
         "overall_note": "Self-reported PyTorch fast-path (README); scorer raw overall_notebook 92.4506. Supersedes prior baseline 91.97 (torch 2.5.1+rocm6.2; same combination, older measurement — documented in docs/benchmark-context.md, NOT a separate result_id)."
       },
