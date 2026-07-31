@@ -1,0 +1,33 @@
+Unlimited-OCR-ROCm
+Copyright 2026 aiwork4me
+
+This NOTICE fulfills the distribution conditions of the licenses below.
+
+------------------------------------------------------------------------------
+1. Original packaging, tooling, and integration code
+------------------------------------------------------------------------------
+Copyright 2026 aiwork4me. Licensed under the MIT License (see LICENSE).
+
+------------------------------------------------------------------------------
+2. Baidu Unlimited-OCR model weights
+------------------------------------------------------------------------------
+The Baidu Unlimited-OCR model weights (baidu/Unlimited-OCR; pinned checkpoint
+84757cb0) are NOT covered by this repository's MIT code license. Their license
+terms are set by the upstream Baidu Unlimited-OCR project
+(https://github.com/baidu/Unlimited-OCR). The weight license was NOT verified at
+migration time; downstream users MUST obtain and verify the weights + their
+license from upstream. The weights are NOT assumed open-source-ai/open (ADR-0010).
+
+------------------------------------------------------------------------------
+3. Vendored vLLM patches
+------------------------------------------------------------------------------
+`patches/vllm/` carries vendored/patched vLLM files (processors, configs,
+unlimited_ocr.py) for the SGLang/vLLM serving path. See PATCHES.md for the
+provenance, hash, purpose, and removal condition of each file.
+
+------------------------------------------------------------------------------
+4. Non-affiliation
+------------------------------------------------------------------------------
+Unlimited-OCR-ROCm is an independent community adaptation. It is NOT affiliated
+with, endorsed by, or sponsored by Baidu. "Unlimited-OCR" is a trademark of its
+respective owners.
