@@ -54,9 +54,12 @@ model.infer(
     prompt="<image>document parsing.",
     image_file="photo.jpg",
     output_path="./outputs",
-    base_size=1024, image_size=640, crop_mode=True,
+    base_size=1024,
+    image_size=640,
+    crop_mode=True,
     max_length=32768,
-    no_repeat_ngram_size=35, ngram_window=128,
+    no_repeat_ngram_size=35,
+    ngram_window=128,
     save_results=True,
 )
 
@@ -68,7 +71,8 @@ model.infer_multi(
     output_path="./outputs",
     image_size=1024,
     max_length=32768,
-    no_repeat_ngram_size=35, ngram_window=1024,
+    no_repeat_ngram_size=35,
+    ngram_window=1024,
     save_results=True,
 )
 ```
@@ -122,10 +126,15 @@ with open("photo.jpg", "rb") as f:
 
 payload = {
     "model": "Unlimited-OCR",
-    "messages": [{"role": "user", "content": [
-        {"type": "text", "text": "document parsing."},
-        {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{img_b64}"}},
-    ]}],
+    "messages": [
+        {
+            "role": "user",
+            "content": [
+                {"type": "text", "text": "document parsing."},
+                {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{img_b64}"}},
+            ],
+        }
+    ],
     "temperature": 0,
     "stream": True,
     "images_config": {"image_mode": "gundam"},
@@ -136,7 +145,8 @@ payload = {
 response = requests.post(
     "http://127.0.0.1:10000/v1/chat/completions",
     headers={"Content-Type": "application/json"},
-    json=payload, stream=True,
+    json=payload,
+    stream=True,
 )
 
 for line in response.iter_lines():

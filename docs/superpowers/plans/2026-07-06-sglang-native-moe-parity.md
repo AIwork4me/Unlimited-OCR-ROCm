@@ -103,6 +103,7 @@ PyTorch/SGLang/vLLM runners import CONTRACT so the three backends use
 bit-identical decoding (parity A/B is not confounded by param drift).
 Values verbatim from docs/superpowers/specs/2026-07-06-three-backend-sglang-vllm-parity-design.md §6.
 """
+
 from __future__ import annotations
 from dataclasses import dataclass
 
@@ -112,10 +113,10 @@ class DecodingContract:
     model: str = "baidu/Unlimited-OCR"
     weights_revision: str = "84757cb0"
     prompt: str = "<image>document parsing."
-    image_mode: str = "gundam"          # gundam = 640px cropped tiles
+    image_mode: str = "gundam"  # gundam = 640px cropped tiles
     image_size: int = 640
     crop_mode: bool = True
-    temperature: float = 0.0            # greedy, deterministic
+    temperature: float = 0.0  # greedy, deterministic
     max_length: int = 32768
     no_repeat_ngram_size: int = 35
     ngram_window: int = 128
@@ -129,16 +130,21 @@ class DecodingContract:
 CONTRACT = DecodingContract()
 
 
-def build_sglang_request(contract: DecodingContract, image_b64: str, mime: str,
-                         ngram_size: int, ngram_window: int,
-                         repetition_penalty: float) -> dict:
+def build_sglang_request(
+    contract: DecodingContract, image_b64: str, mime: str, ngram_size: int, ngram_window: int, repetition_penalty: float
+) -> dict:
     """Build the SGLang /v1/chat/completions payload for one page image."""
     return {
         "model": contract.model,
-        "messages": [{"role": "user", "content": [
-            {"type": "text", "text": contract.prompt},
-            {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{image_b64}"}},
-        ]}],
+        "messages": [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": contract.prompt},
+                    {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{image_b64}"}},
+                ],
+            }
+        ],
         "temperature": contract.temperature,
         "max_tokens": contract.max_length,
         "skip_special_tokens": contract.skip_special_tokens,
@@ -199,6 +205,7 @@ def test_override_replaces_forward(monkeypatch):
 
 def test_env_gate_not_applied_when_unset(monkeypatch):
     import rocm_ocr.sglang_native_moe as m
+
     monkeypatch.setenv("SGLANG_MOE_NATIVE_ON_HIP", "0")
     importlib.reload(m)
     assert m._APPLIED is False  # must NOT patch when env unset
@@ -232,6 +239,7 @@ loudly, as the aiter stub does). Designed to be upstreamable later.
 The SGLang serve wrapper imports this module BEFORE launch_server so the patch
 is in place before model load.
 """
+
 from __future__ import annotations
 import os
 
@@ -253,6 +261,7 @@ def apply_native_moe_on_hip() -> None:
     def forward_native(self, layer, dispatch_output):
         from sglang.srt.layers.moe.fused_moe_native import moe_forward_native
         from sglang.srt.layers.moe.token_dispatcher import StandardCombineInput
+
         x = dispatch_output.hidden_states
         topk_output = dispatch_output.topk_output
         output = moe_forward_native(layer, x, topk_output, self.moe_runner_config)
@@ -303,6 +312,7 @@ but imports rocm_ocr.sglang_native_moe first so the FusedMoE->native patch is
 in place before model load. Invoke:
   python scripts/sglang_serve_native.py <sglang args>
 """
+
 import os
 import sys
 
@@ -388,6 +398,7 @@ from unittest.mock import patch, MagicMock
 
 def test_infer_page_uses_contract_defaults():
     import scripts.run_omnidocbench_sglang as runner
+
     fake_resp = MagicMock()
     fake_resp.json.return_value = {"choices": [{"message": {"content": "# hello"}}]}
     fake_resp.raise_for_status.return_value = None
@@ -401,15 +412,17 @@ def test_infer_page_uses_contract_defaults():
 
 def test_two_pass_retry_on_looping(tmp_path):
     import scripts.run_omnidocbench_sglang as runner
+
     calls = {"ngrams": []}
 
     def fake_infer(base_url, img, ngram=35, window=128, penalty=1.0):
         calls["ngrams"].append((ngram, penalty))
         return "aaaa aaaa aaaa aaaa" if ngram == 35 else "clean output"
 
-    with patch("scripts.run_omnidocbench_sglang.infer_page_sglang", side_effect=fake_infer), \
-         patch("scripts.run_omnidocbench_sglang.is_looping_output",
-               side_effect=lambda t: "aaaa aaaa aaaa" in t):
+    with (
+        patch("scripts.run_omnidocbench_sglang.infer_page_sglang", side_effect=fake_infer),
+        patch("scripts.run_omnidocbench_sglang.is_looping_output", side_effect=lambda t: "aaaa aaaa aaaa" in t),
+    ):
         text = runner.infer_with_retry("http://x", "/tmp/a.png")
     assert text == "clean output"
     assert (5, 1.05) in calls["ngrams"]  # retried with retry params
@@ -433,6 +446,7 @@ page, resumable, sharded, with the same two-pass looping retry as the PyTorch
 path (so the A/B is not confounded by decoding drift). Then score with the
 official OmniDocBench scorer as usual.
 """
+
 import argparse
 import base64
 import mimetypes
@@ -454,8 +468,13 @@ def _encode_image(path: str) -> tuple[str, str]:
         return base64.b64encode(f.read()).decode(), mime
 
 
-def infer_page_sglang(base_url: str, img_path: str, ngram: int = CONTRACT.no_repeat_ngram_size,
-                      window: int = CONTRACT.ngram_window, penalty: float = 1.0) -> str:
+def infer_page_sglang(
+    base_url: str,
+    img_path: str,
+    ngram: int = CONTRACT.no_repeat_ngram_size,
+    window: int = CONTRACT.ngram_window,
+    penalty: float = 1.0,
+) -> str:
     b64, mime = _encode_image(img_path)
     payload = build_sglang_request(CONTRACT, b64, mime, ngram, window, penalty)
     r = requests.post(f"{base_url}/v1/chat/completions", json=payload, timeout=3600)
@@ -469,7 +488,8 @@ def infer_with_retry(base_url: str, img_path: str) -> tuple[str, bool]:
     if is_looping_output(text):
         try:
             text = infer_page_sglang(
-                base_url, img_path,
+                base_url,
+                img_path,
                 ngram=CONTRACT.retry_ngram_size,
                 window=CONTRACT.retry_ngram_window,
                 penalty=CONTRACT.retry_repetition_penalty,
@@ -515,7 +535,9 @@ def main() -> None:
             with open(os.path.join(args.pred_dir, "_failures.log"), "a") as f:
                 f.write(f"{base}\t{msg}\n")
     elapsed = time.time() - t0
-    print(f"done: {done} inferences in {elapsed:.0f}s ({done/max(elapsed,1):.2f} img/s), {retried} retried", flush=True)
+    print(
+        f"done: {done} inferences in {elapsed:.0f}s ({done / max(elapsed, 1):.2f} img/s), {retried} retried", flush=True
+    )
 
 
 if __name__ == "__main__":
@@ -651,6 +673,7 @@ tiling) + ROCm greedy non-reproducibility mean per-page output differs even
 when both are correct. Reports median + distribution of normalized EditDist.
 Aligns with docs/parity/attribution-2026-07-05.md framing.
 """
+
 import argparse
 import statistics
 from pathlib import Path
@@ -698,7 +721,8 @@ def main() -> None:
             continue
         diffs.append((md.stem, norm_edit_dist(md.read_text(encoding="utf-8"), s.read_text(encoding="utf-8"))))
     if not diffs:
-        print("no matched pages"); return
+        print("no matched pages")
+        return
     stats = distribution_stats([v for _, v in diffs])
     print(f"matched {stats['n']} pages")
     print(f"median EditDist = {stats['median']:.4f}  mean = {stats['mean']:.4f}  p95 = {stats['p95']:.4f}")

@@ -55,9 +55,10 @@ Adds an env-gated dump to the official scorer so we can see exactly what `norm_g
 ```python
 # tests/test_patch_omnidocbench_dump.py
 """Patcher inserts an env-gated per-sample dump into call_Edit_dist.evaluate."""
+
 from scripts.analysis import patch_omnidocbench_dump as P
 
-FIXTURE = '''def evaluate(self, group_info=[], save_name='default'):
+FIXTURE = """def evaluate(self, group_info=[], save_name='default'):
         samples = self.samples
         for sample in samples:
             gt = sample.get('norm_gt') or sample['gt']
@@ -65,7 +66,7 @@ FIXTURE = '''def evaluate(self, group_info=[], save_name='default'):
         with open(f'./result/{save_name}_per_page_edit.json', 'w', encoding='utf-8') as f:
             json.dump(per_img_score, f, indent=4, ensure_ascii=False)
         return samples, {'Edit_dist': {'ALL_page_avg': up_total_avg.mean()}}
-'''
+"""
 
 
 def test_apply_inserts_dump_block_before_per_page_write():
@@ -104,6 +105,7 @@ When OMNIDOCBENCH_DUMP_TEXT=1 at score time, the scorer additionally writes
 {image_name, category_type, norm_gt, norm_pred, Edit_num, upper_len}.
 The EditDist computation is NOT changed (dump is a side-effect behind the env var).
 """
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -111,7 +113,7 @@ from pathlib import Path
 DUMP_SENTINEL = "# OMNIDOCBENCH_TEXT_PAIRS_DUMP"
 ANCHOR = "with open(f'./result/{save_name}_per_page_edit.json'"
 
-DUMP_BLOCK = f'''        {DUMP_SENTINEL}
+DUMP_BLOCK = f"""        {DUMP_SENTINEL}
         if os.environ.get("OMNIDOCBENCH_DUMP_TEXT") == "1":
             try:
                 _pairs = [{{
@@ -126,7 +128,7 @@ DUMP_BLOCK = f'''        {DUMP_SENTINEL}
                     json.dump(_pairs, _pf, ensure_ascii=False)
             except Exception as _e:
                 print(f"[dump_text_pairs] failed: {{_e}}", flush=True)
-'''
+"""
 
 
 def apply_dump(content: str) -> str:
@@ -211,12 +213,14 @@ Reads the dump from Task 1, classifies each page by real cause (evidence-based),
 ```python
 # tests/test_text_editdist_rootcause.py
 """Categorize text-EditDist root causes from official-scorer norm_gt/norm_pred."""
+
 from scripts.analysis import text_editdist_rootcause as R
 
 
 def test_good():
     # proportional length, tiny edit
     assert R.categorize("abcde", "abcde", edit_num=0, upper_len=5) == "good"
+
 
 def test_good_small_edit():
     assert R.categorize("abcdefghij", "abcdfghij", edit_num=1, upper_len=10) == "good"  # 0.1 -> not good
@@ -252,14 +256,14 @@ def test_content_divergence():
 
 def test_quantify_mass():
     rows = [
-        {"norm_gt": "a"*100, "norm_pred": "a"*100, "Edit_num": 0, "upper_len": 100},   # good
-        {"norm_gt": "real", "norm_pred": "z"*6000, "Edit_num": 5000, "upper_len": 6000},  # over_gen_repetitive
+        {"norm_gt": "a" * 100, "norm_pred": "a" * 100, "Edit_num": 0, "upper_len": 100},  # good
+        {"norm_gt": "real", "norm_pred": "z" * 6000, "Edit_num": 5000, "upper_len": 6000},  # over_gen_repetitive
     ]
     q = R.quantify(rows)
     assert q["good"]["count"] == 1
     assert q["over_gen_repetitive"]["count"] == 1
     # mass = sum(edit)/sum(upper) within category
-    assert abs(q["over_gen_repetitive"]["mass"] - 5000/6000) < 1e-6
+    assert abs(q["over_gen_repetitive"]["mass"] - 5000 / 6000) < 1e-6
 ```
 
 - [ ] **Step 2: Run test to verify it fails**
@@ -278,6 +282,7 @@ upper_len}. Classification is evidence-based (zlib ratio, length ratio, LaTeX
 residual) -- NOT the old heuristic. Quantifies each cause's mass contribution
 to the length-weighted text EditDist.
 """
+
 from __future__ import annotations
 
 import json
@@ -327,8 +332,9 @@ def categorize(norm_gt: str, norm_pred: str, edit_num: int, upper_len: int) -> s
 def quantify(rows: list[dict]) -> dict:
     buckets: dict[str, dict] = defaultdict(lambda: {"count": 0, "edit": 0, "upper": 0})
     for r in rows:
-        cat = categorize(r.get("norm_gt", ""), r.get("norm_pred", ""),
-                         int(r.get("Edit_num", 0)), int(r.get("upper_len", 0)))
+        cat = categorize(
+            r.get("norm_gt", ""), r.get("norm_pred", ""), int(r.get("Edit_num", 0)), int(r.get("upper_len", 0))
+        )
         buckets[cat]["count"] += 1
         buckets[cat]["edit"] += int(r.get("Edit_num", 0))
         buckets[cat]["upper"] += int(r.get("upper_len", 0))
@@ -356,8 +362,10 @@ def main() -> None:
     Path(args.out).write_text(json.dumps(q, ensure_ascii=False, indent=2), encoding="utf-8")
     total = sum(v["count"] for v in q.values())
     for cat, v in sorted(q.items(), key=lambda kv: -kv[1]["total_edit"]):
-        print(f"{cat:24s} pages={v['count']:4d} ({100*v['count']/max(total,1):5.1f}%)  "
-              f"mass={v['mass']:.4f}  total_edit={v['total_edit']}")
+        print(
+            f"{cat:24s} pages={v['count']:4d} ({100 * v['count'] / max(total, 1):5.1f}%)  "
+            f"mass={v['mass']:.4f}  total_edit={v['total_edit']}"
+        )
 
 
 if __name__ == "__main__":
@@ -406,18 +414,22 @@ def test_apply_looping_retry_replaces_only_looping(monkeypatch, tmp_path):
 
     texts = {"good.png": "normal output text " * 5, "loop.png": "他每日四场 " * 500}
     retried = []
+
     def fake_infer(self, tok, prompt="", image_file="", output_path="", **kw):
         retried.append(image_file)
         return "recovered clean text " * 3
+
     # model.infer is a method; monkeypatch on a fake model instance
     class FakeModel:
         infer = fake_infer
+
     from rocm_ocr.repetition_fix import apply_repetition_fix
+
     monkeypatch.setattr(F, "apply_repetition_fix", lambda m, **kw: None)
     out = F.apply_looping_retry(FakeModel(), None, texts, image_dir=str(tmp_path), tmp_dir=str(tmp_path))
     assert "loop.png" in retried and "good.png" not in retried
-    assert out["good.png"] == texts["good.png"]            # unchanged
-    assert out["loop.png"] != texts["loop.png"]            # replaced
+    assert out["good.png"] == texts["good.png"]  # unchanged
+    assert out["loop.png"] != texts["loop.png"]  # replaced
 ```
 
 - [ ] **Step 2: Run test to verify it fails**
@@ -435,6 +447,7 @@ def apply_looping_retry(model, tok, image_to_text, *, image_dir, tmp_dir):
     the trusted single-page model.infer with ngram=5/window=256/rep_penalty=1.05.
     Good pages are passed through unchanged."""
     import os
+
     out = dict(image_to_text)
     for image, text in image_to_text.items():
         if not is_looping_output(text):
@@ -444,7 +457,9 @@ def apply_looping_retry(model, tok, image_to_text, *, image_dir, tmp_dir):
         model.infer(
             tok,
             prompt="<image>document parsing.",
-            image_file=os.path.join(image_dir, image if image.endswith((".jpg", ".png", ".jpeg", ".webp", ".bmp")) else image + ".png"),
+            image_file=os.path.join(
+                image_dir, image if image.endswith((".jpg", ".png", ".jpeg", ".webp", ".bmp")) else image + ".png"
+            ),
             output_path=tmp_dir,
             base_size=1024,
             image_size=640,

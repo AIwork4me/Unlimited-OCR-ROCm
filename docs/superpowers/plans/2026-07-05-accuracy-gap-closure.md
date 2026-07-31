@@ -59,6 +59,7 @@ Runs on CPU; does not contend with WS-B for GPU. Goal: decompose the 0.052 Text-
 Reads the OmniDocBench per-page text_block EditDist JSON and reports the
 distribution. The mean MUST reconstruct ~0.094 (sanity vs our manifest).
 """
+
 from __future__ import annotations
 import json
 import statistics
@@ -105,10 +106,9 @@ def main() -> None:
         c = len(in_bin)
         contrib = sum(in_bin) / n  # this bin's contribution to the mean
         rows.append(
-            {"bin": [lo, hi], "count": c, "pct": round(100 * c / n, 1),
-             "contribution_to_mean": round(contrib, 4)}
+            {"bin": [lo, hi], "count": c, "pct": round(100 * c / n, 1), "contribution_to_mean": round(contrib, 4)}
         )
-        print(f"  [{lo:.2f},{hi:.2f})  n={c:4d} ({100*c/n:5.1f}%)  contrib={contrib:.4f}")
+        print(f"  [{lo:.2f},{hi:.2f})  n={c:4d} ({100 * c / n:5.1f}%)  contrib={contrib:.4f}")
     Path("docs/parity").mkdir(parents=True, exist_ok=True)
     Path("docs/parity/editdist_bins.json").write_text(
         json.dumps({"n": n, "mean": mean, "median": median, "bins": rows}, indent=2)
@@ -165,6 +165,7 @@ cd /workspace/OmniDocBench
 Uses the scorer's own md_tex_filter + match_gt2pred_simple so we see exactly
 what the scorer sees. Pick pages from each EditDist bin (worst, tail, good).
 """
+
 from __future__ import annotations
 import json
 import sys
@@ -261,30 +262,44 @@ If `match_gt2pred_simple` output lacks detail, add a temporary `print` in `/work
 # scripts/analysis/contribution_decomp.py
 """Decompose the 0.052 gap (our 0.094 vs paper 0.042) into bin contributions
 and estimate the ceiling if the failure tail were perfectly fixed."""
+
 from __future__ import annotations
 import json
 from pathlib import Path
 
 bins = json.loads(Path("docs/parity/editdist_bins.json").read_text())
-ours = bins["mean"]            # ~0.094
+ours = bins["mean"]  # ~0.094
 paper = 0.042
-gap = ours - paper             # ~0.052
+gap = ours - paper  # ~0.052
 n = bins["n"]
 
 # Per-bin contribution to OUR mean (already computed). Failure-fix ceiling:
 # if every page in the >0.5 bin dropped to the paper mean 0.042, the new mean is:
 fail_contrib = next(b["contribution_to_mean"] for b in bins["bins"] if b["bin"][0] == 0.5)
-ceiling_if_failures_fixed = ours - fail_contrib + (0.042 * (next(b["count"] for b in bins["bins"] if b["bin"][0] == 0.5)) / n)
+ceiling_if_failures_fixed = (
+    ours - fail_contrib + (0.042 * (next(b["count"] for b in bins["bins"] if b["bin"][0] == 0.5)) / n)
+)
 
 print(f"our mean={ours:.4f}  paper={paper}  gap={gap:.4f}")
 for b in bins["bins"]:
-    print(f"  [{b['bin'][0]:.2f},{b['bin'][1]:.2f})  n={b['count']}  contrib={b['contribution_to_mean']:.4f}  ({100*b['contribution_to_mean']/gap:.0f}% of gap)")
-print(f"\nIf failure tail (>0.5) perfectly fixed → mean ≈ {ceiling_if_failures_fixed:.4f}  (still {ceiling_if_failures_fixed-paper:+.4f} vs paper)")
-Path("docs/parity/contribution.json").write_text(json.dumps({
-    "our_mean": ours, "paper_mean": paper, "gap": round(gap, 4),
-    "failure_fix_ceiling": round(ceiling_if_failures_fixed, 4),
-    "bins": bins["bins"],
-}, indent=2))
+    print(
+        f"  [{b['bin'][0]:.2f},{b['bin'][1]:.2f})  n={b['count']}  contrib={b['contribution_to_mean']:.4f}  ({100 * b['contribution_to_mean'] / gap:.0f}% of gap)"
+    )
+print(
+    f"\nIf failure tail (>0.5) perfectly fixed → mean ≈ {ceiling_if_failures_fixed:.4f}  (still {ceiling_if_failures_fixed - paper:+.4f} vs paper)"
+)
+Path("docs/parity/contribution.json").write_text(
+    json.dumps(
+        {
+            "our_mean": ours,
+            "paper_mean": paper,
+            "gap": round(gap, 4),
+            "failure_fix_ceiling": round(ceiling_if_failures_fixed, 4),
+            "bins": bins["bins"],
+        },
+        indent=2,
+    )
+)
 ```
 
 - [ ] **Step 2: Run it**
@@ -456,29 +471,41 @@ Expected: `/health` returns 200; log shows "The server is fired up and ready to 
 # scripts/analysis/sglang_singlepage_diff.py
 """Run ONE OmniDocBench page through the SGLang server and diff vs the saved
 PyTorch prediction. Same prompt/mode as the eval (A/B fidelity invariant)."""
+
 from __future__ import annotations
 import base64, difflib, sys, requests
 from pathlib import Path
 
-PAGE_IMG = sys.argv[1]            # path to a v1.6 page image
-PYTORCH_PRED = sys.argv[2]        # matching /workspace/eval_predictions_v16/<stem>.md
+PAGE_IMG = sys.argv[1]  # path to a v1.6 page image
+PYTORCH_PRED = sys.argv[2]  # matching /workspace/eval_predictions_v16/<stem>.md
 URL = "http://127.0.0.1:30000/v1/chat/completions"
 
 img_b64 = base64.b64encode(Path(PAGE_IMG).read_bytes()).decode()
 prompt = "<image>document parsing."
 payload = {
     "model": "baidu/Unlimited-OCR",
-    "messages": [{"role": "user", "content": [{"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{img_b64}"}}, {"type": "text", "text": prompt}]}],
-    "temperature": 0, "max_tokens": 32768,
-    "extra_body": {"no_repeat_ngram_size": 35, "ngram_window": 128,
-                   "custom_logit_processor": "DeepseekOCRNoRepeatNGramLogitProcessor"},
+    "messages": [
+        {
+            "role": "user",
+            "content": [
+                {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{img_b64}"}},
+                {"type": "text", "text": prompt},
+            ],
+        }
+    ],
+    "temperature": 0,
+    "max_tokens": 32768,
+    "extra_body": {
+        "no_repeat_ngram_size": 35,
+        "ngram_window": 128,
+        "custom_logit_processor": "DeepseekOCRNoRepeatNGramLogitProcessor",
+    },
 }
 r = requests.post(URL, json=payload, timeout=600).json()
 sg = r["choices"][0]["message"]["content"]
 pt = Path(PYTORCH_PRED).read_text()
 print(f"sglang_chars={len(sg)}  pytorch_chars={len(pt)}")
-print("\n".join(difflib.unified_diff(pt.splitlines(), sg.splitlines(),
-                                    "pytorch", "sglang", lineterm="", n=2)[:80]))
+print("\n".join(difflib.unified_diff(pt.splitlines(), sg.splitlines(), "pytorch", "sglang", lineterm="", n=2)[:80]))
 ```
 
 - [ ] **Step 4: Run the single-page diff**
@@ -652,9 +679,10 @@ git commit -m "feat(eval): controlled PyTorch-vs-SGLang A/B + per-page attributi
 import torch
 from rocm_ocr.repetition_fix import RunawayStoppingCriteria
 
+
 def make_criteria():
-    return RunawayStoppingCriteria(
-        max_tokens=8192, window=64, min_distinct_ratio=0.25, min_tokens=16, check_every=32)
+    return RunawayStoppingCriteria(max_tokens=8192, window=64, min_distinct_ratio=0.25, min_tokens=16, check_every=32)
+
 
 def test_normal_generation_not_stopped():
     """A varied, legit token stream (high distinct ratio) must not trigger."""
@@ -662,6 +690,7 @@ def test_normal_generation_not_stopped():
     # 200 distinct tokens — well above the 0.25 ratio
     ids = torch.arange(200).unsqueeze(0)
     assert c(ids, scores=None) is False
+
 
 def test_runaway_loop_stopped():
     """Heavy repetition (token 8 repeated) below the distinct-ratio triggers."""
@@ -671,12 +700,13 @@ def test_runaway_loop_stopped():
     # past min_tokens(16) and window(64) → should stop
     assert c(ids, scores=None) is True
 
+
 def test_hard_length_cap_stops():
     """Past max_tokens always stops (bounds all runaway)."""
-    c = RunawayStoppingCriteria(
-        max_tokens=100, window=64, min_distinct_ratio=0.25, min_tokens=16, check_every=32)
+    c = RunawayStoppingCriteria(max_tokens=100, window=64, min_distinct_ratio=0.25, min_tokens=16, check_every=32)
     ids = torch.arange(101).unsqueeze(0)  # varied, but over the hard cap
     assert c(ids, scores=None) is True
+
 
 def test_below_min_tokens_never_stops():
     """Short outputs are never checked (let legit content proceed)."""

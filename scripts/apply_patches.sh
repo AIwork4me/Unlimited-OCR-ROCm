@@ -3,7 +3,7 @@
 # Idempotent. Usage: bash scripts/apply_patches.sh [vllm_venv_path]
 set -euo pipefail
 
-VENV_PATH="${1:-/root/vllm-venv}"
+VENV_PATH="${1:-${UNLIMITED_OCR_VLLM_VENV:-/root/venvs/unlimited-ocr-vllm}}"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 PY="$VENV_PATH/bin/python"

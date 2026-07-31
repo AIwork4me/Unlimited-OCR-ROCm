@@ -258,6 +258,7 @@ Write `tests/test_vllm_logits.py`:
 
 ```python
 """Tests for vLLM n-gram logits processor."""
+
 import pytest
 import torch
 
@@ -294,9 +295,7 @@ class TestSlidingWindowNoRepeatNgramLogitsProcessor:
 
     def test_whitelist_token_ids_not_blocked(self):
         """Tokens in whitelist should never be blocked."""
-        processor = SlidingWindowNoRepeatNgramLogitsProcessor(
-            ngram_size=3, window_size=10, whitelist_token_ids={3}
-        )
+        processor = SlidingWindowNoRepeatNgramLogitsProcessor(ngram_size=3, window_size=10, whitelist_token_ids={3})
 
         token_ids = [1, 2, 3, 1, 2]
         logits = torch.zeros(100)
@@ -487,13 +486,19 @@ def start_vllm_server(
 
     cmd = [
         python,
-        "-m", "vllm.entrypoints.openai.api_server",
-        "--model", "baidu/Unlimited-OCR",
+        "-m",
+        "vllm.entrypoints.openai.api_server",
+        "--model",
+        "baidu/Unlimited-OCR",
         "--trust-remote-code",
-        "--gpu-memory-utilization", str(gpu_memory_utilization),
-        "--max-model-len", str(max_model_len),
-        "--port", str(port),
-        "--host", "0.0.0.0",
+        "--gpu-memory-utilization",
+        str(gpu_memory_utilization),
+        "--max-model-len",
+        str(max_model_len),
+        "--port",
+        str(port),
+        "--host",
+        "0.0.0.0",
     ]
 
     proc = subprocess.Popen(
@@ -538,6 +543,7 @@ def stop_all_vllm_servers() -> None:
     """Kill any stray vLLM processes on the system."""
     import signal
     import os as _os
+
     try:
         subprocess.run(["pkill", "-f", "vllm.entrypoints"], check=False)
         time.sleep(2)
@@ -706,7 +712,10 @@ def main():
         try:
             # First pass: standard n-gram blocking
             text = infer_one(
-                client, args.port, page_id, image_path,
+                client,
+                args.port,
+                page_id,
+                image_path,
                 ngram_size=CONTRACT.no_repeat_ngram_size,
                 ngram_window=CONTRACT.ngram_window,
                 repetition_penalty=1.0,
@@ -716,7 +725,10 @@ def main():
             if is_looping_output(text):
                 print(f"  [{idx}/{total}] {page_id}: looping detected, retrying...")
                 text = infer_one(
-                    client, args.port, page_id, image_path,
+                    client,
+                    args.port,
+                    page_id,
+                    image_path,
                     ngram_size=CONTRACT.retry_ngram_size,
                     ngram_window=CONTRACT.retry_ngram_window,
                     repetition_penalty=CONTRACT.retry_repetition_penalty,
@@ -919,6 +931,7 @@ from pathlib import Path
 def normalized_edit_distance(a: str, b: str) -> float:
     """Levenshtein distance normalized by max length."""
     from difflib import SequenceMatcher
+
     if not a and not b:
         return 0.0
     sm = SequenceMatcher(None, a, b)
@@ -967,10 +980,7 @@ def main():
         divergent += 1
 
         if divergent <= 20:  # detail first 20 divergences
-            report_lines.append(
-                f"  {vf.name}: edit_dist={dist:.6f} "
-                f"(vllm_len={len(v_text)}, torch_len={len(p_text)})"
-            )
+            report_lines.append(f"  {vf.name}: edit_dist={dist:.6f} (vllm_len={len(v_text)}, torch_len={len(p_text)})")
 
     report_lines.insert(0, f"Total: {total}")
     report_lines.insert(1, f"Identical (byte-level): {identical}")
@@ -978,6 +988,7 @@ def main():
     report_lines.insert(3, f"Missing from PyTorch ref: {missing}")
     if distances:
         import statistics
+
         report_lines.insert(4, f"Median edit distance: {statistics.median(distances):.6f}")
         report_lines.insert(5, f"Mean edit distance: {statistics.mean(distances):.6f}")
         report_lines.insert(6, f"Max edit distance: {max(distances):.6f}")
